@@ -1,0 +1,155 @@
+import { act, fireEvent, render, screen, waitFor, within } from '@testing-library/react'
+import userEvent from '@testing-library/user-event'
+import { describe, expect, it } from 'vitest'
+import App from '@/App'
+import { snapshotRepository } from '@/services/storage/snapshotRepository'
+import { buildStandardExport, buildZip, followersJson, followingJson, toZipFile } from '@/tests/fixtures/instagramExport'
+
+async function renderApp(hash = '') {
+  window.location.hash = hash
+  const view = render(<App />)
+  await waitFor(() => expect(screen.queryByText('Loading saved snapshots…')).not.toBeInTheDocument())
+  return view
+}
+
+/** Unmounts and renders a fresh app on the same IndexedDB, like a page reload. */
+async function reload(view: ReturnType<typeof render>, hash = '') {
+  view.unmount()
+  return renderApp(hash)
+}
+
+const settle = () => act(() => new Promise((resolve) => setTimeout(resolve, 0)))
+
+async function importExport(file: File) {
+  const user = userEvent.setup()
+  await user.click(screen.getAllByRole('button', { name: 'Upload ZIP' })[0]!)
+  const dialog = screen.getByRole('dialog', { name: 'Upload Instagram data export' })
+  await user.upload(within(dialog).getByTestId('upload-input'), file)
+  await user.click(within(dialog).getByRole('button', { name: 'Analyze export' }))
+  await waitFor(() => expect(within(dialog).getByText('Import complete')).toBeInTheDocument())
+  return dialog
+}
+
+async function closeDialog(dialog: HTMLElement) {
+  await userEvent.setup().click(within(dialog).getByRole('button', { name: 'Close' }))
+}
+
+const smallExport = async () =>
+  toZipFile(
+    await buildZip({
+      'connections/followers_and_following/followers_1.json': followersJson(['sample_one']),
+      'connections/followers_and_following/following.json': followingJson(['sample_one', 'sample_two']),
+    }),
+  )
+
+describe('snapshot persistence', () => {
+  it('saves an import and loads it again after a reload', async () => {
+    const view = await renderApp()
+    const dialog = await importExport(await buildStandardExport())
+    expect(within(dialog).getByText(/Saved as a new snapshot in this browser only/)).toBeInTheDocument()
+    await closeDialog(dialog)
+
+    await reload(view, '#/history')
+    expect(screen.getByText('1 snapshot')).toBeInTheDocument()
+    expect(screen.getByText(/Snapshots are stored only in this browser/)).toBeInTheDocument()
+    const { snapshots } = await snapshotRepository.listSnapshots()
+    expect(snapshots).toHaveLength(1)
+  })
+
+  it('creates a new snapshot for every import and shows details', async () => {
+    const user = userEvent.setup()
+    const view = await renderApp()
+    await closeDialog(await importExport(await buildStandardExport()))
+    await closeDialog(await importExport(await smallExport()))
+
+    await reload(view, '#/history')
+    expect(screen.getByText('2 snapshots')).toBeInTheDocument()
+
+    const table = screen.getByRole('table')
+    await user.click(within(table).getAllByRole('link', { name: /^View details of snapshot 2/ })[0]!)
+    await settle()
+    expect(screen.getByRole('heading', { level: 1, name: 'Snapshot 2' })).toBeInTheDocument()
+    const summary = screen.getByRole('region', { name: 'Snapshot summary' })
+    expect(within(summary).getByText('Following').closest('div.group')?.querySelector('p')).toHaveTextContent('2')
+    expect(screen.getByRole('link', { name: /Compare with previous/ })).toBeInTheDocument()
+  })
+
+  it('deletes a single snapshot permanently', async () => {
+    const user = userEvent.setup()
+    let view = await renderApp()
+    await closeDialog(await importExport(await buildStandardExport()))
+    await closeDialog(await importExport(await smallExport()))
+    view = await reload(view, '#/history')
+
+    await user.click(within(screen.getByRole('table')).getAllByRole('button', { name: /^Delete snapshot 1/ })[0]!)
+    await user.click(within(screen.getByRole('alertdialog')).getByRole('button', { name: 'Delete snapshot' }))
+    await waitFor(() => expect(screen.getByText('1 snapshot')).toBeInTheDocument())
+
+    await reload(view, '#/history')
+    expect(screen.getByText('1 snapshot')).toBeInTheDocument()
+    expect(within(screen.getByRole('table')).getByText('Snapshot 1')).toBeInTheDocument()
+  })
+
+  it('clears all history after confirmation', async () => {
+    const user = userEvent.setup()
+    const view = await renderApp()
+    await closeDialog(await importExport(await smallExport()))
+    await settle()
+    window.location.hash = '#/history'
+    await settle()
+
+    await user.click(screen.getByRole('button', { name: 'Clear all' }))
+    const confirm = screen.getByRole('alertdialog', { name: 'Clear all history?' })
+    await user.click(within(confirm).getByRole('button', { name: 'Cancel' }))
+    expect(screen.getByText('1 snapshot')).toBeInTheDocument()
+
+    await user.click(screen.getByRole('button', { name: 'Clear all' }))
+    await user.click(within(screen.getByRole('alertdialog')).getByRole('button', { name: 'Clear history' }))
+    await waitFor(() => expect(screen.getByText('No snapshots yet')).toBeInTheDocument())
+
+    await reload(view, '#/history')
+    expect(screen.getByText('No snapshots yet')).toBeInTheDocument()
+  })
+
+  it('does not save anything when the user cancels an import', async () => {
+    const view = await renderApp()
+    fireEvent.click(screen.getAllByRole('button', { name: 'Upload ZIP' })[0]!)
+    const dialog = screen.getByRole('dialog', { name: 'Upload Instagram data export' })
+    await userEvent.setup().upload(within(dialog).getByTestId('upload-input'), await buildStandardExport())
+
+    fireEvent.click(within(dialog).getByRole('button', { name: 'Analyze export' }))
+    fireEvent.click(within(dialog).getByRole('button', { name: 'Cancel import' }))
+    await act(() => new Promise((resolve) => setTimeout(resolve, 300)))
+
+    expect(within(dialog).queryByText('Import complete')).not.toBeInTheDocument()
+    expect((await snapshotRepository.listSnapshots()).snapshots).toHaveLength(0)
+    await reload(view)
+    expect(screen.getByText('Welcome to FollowBack Tracker')).toBeInTheDocument()
+  })
+
+  it('keeps working in memory when browser storage is unavailable', async () => {
+    const original = globalThis.indexedDB
+    // @ts-expect-error simulate a browser without IndexedDB
+    delete globalThis.indexedDB
+    try {
+      await renderApp()
+      expect(screen.getByRole('alert')).toHaveTextContent(/Browser storage is unavailable/)
+
+      const dialog = await importExport(await smallExport())
+      expect(within(dialog).getByText('Not saved to this browser')).toBeInTheDocument()
+      await closeDialog(dialog)
+      expect(screen.getByRole('region', { name: 'Key metrics' })).toBeInTheDocument()
+    } finally {
+      globalThis.indexedDB = original
+    }
+  })
+
+  it('never writes demo data to storage', async () => {
+    const view = await renderApp()
+    await userEvent.setup().click(screen.getByRole('button', { name: 'Explore demo data' }))
+    expect(screen.getAllByText('Synthetic demo data').length).toBeGreaterThan(0)
+    expect((await snapshotRepository.listSnapshots()).snapshots).toHaveLength(0)
+    await reload(view)
+    expect(screen.getByText('Welcome to FollowBack Tracker')).toBeInTheDocument()
+  })
+})
