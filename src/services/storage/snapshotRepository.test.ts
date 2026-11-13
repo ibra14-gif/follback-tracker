@@ -125,6 +125,45 @@ describe('snapshotRepository — corrupted and unsupported records', () => {
   })
 })
 
+describe('snapshotRepository — versionchange and reconnection', () => {
+  it('releases its connection when another tab upgrades the schema, preserving data', async () => {
+    await repository.saveSnapshot(makeSnapshot('kept', 1000))
+
+    // A newer version of the app opens the database at a higher version. If the
+    // older connection did not close on `versionchange`, this open would be blocked.
+    const newerTab = createSnapshotRepository({ dbVersion: DB_VERSION + 1 })
+    const { snapshots } = await newerTab.listSnapshots()
+    expect(snapshots.map((s) => s.id)).toEqual(['kept'])
+
+    // The outdated tab can no longer use the upgraded database and says so clearly.
+    await expect(repository.listSnapshots()).rejects.toMatchObject({ code: 'VERSION_CHANGED' })
+    newerTab.close()
+  })
+
+  it('opens a fresh connection after a versionchange closed the old one', async () => {
+    await repository.saveSnapshot(makeSnapshot('before', 1000))
+
+    // Another tab deletes the database (also a `versionchange`). It must not be blocked.
+    await new Promise<void>((resolve, reject) => {
+      const request = indexedDB.deleteDatabase(DB_NAME)
+      request.onsuccess = () => resolve()
+      request.onerror = () => reject(request.error)
+      request.onblocked = () => reject(new Error('delete was blocked by a stale connection'))
+    })
+
+    // The same repository reconnects transparently for the next operations.
+    await repository.saveSnapshot(makeSnapshot('after', 2000))
+    expect((await repository.listSnapshots()).snapshots.map((s) => s.id)).toEqual(['after'])
+  })
+
+  it('maps a newer stored schema to a clear message', () => {
+    expect(toStorageError(new DOMException('older', 'VersionError'))).toMatchObject({
+      code: 'VERSION_CHANGED',
+      message: expect.stringMatching(/Reload this page/) as unknown as string,
+    })
+  })
+})
+
 describe('snapshotRepository — unavailable storage', () => {
   it('reports UNAVAILABLE when IndexedDB does not exist', async () => {
     const original = globalThis.indexedDB

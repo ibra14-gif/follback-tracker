@@ -1,12 +1,14 @@
 import { ArrowLeft, Calendar, FlaskConical, GitCompareArrows, Trash2, UserCheck, UserPlus, UserRoundPlus, UserRoundX, UsersRound } from 'lucide-react'
 import { useMemo } from 'react'
 import { ChangeList } from '@/components/compare/ChangeList'
+import { ExportCsvButton } from '@/components/export/ExportCsvButton'
 import { StatCard } from '@/components/dashboard/StatCard'
 import { Badge } from '@/components/ui/Badge'
 import { Button } from '@/components/ui/Button'
 import { buttonStyles } from '@/components/ui/button-styles'
 import { buildHref } from '@/hooks/useHashRoute'
 import { analyzeRelationships } from '@/services/analysis/relationshipAnalysis'
+import { buildExportFilename, type ExportListKind } from '@/services/export/exportLists'
 import type { SnapshotWithSummary } from '@/types'
 import { formatDateTime, formatRelativeTime } from '@/utils/format'
 
@@ -22,6 +24,14 @@ export function SnapshotDetails({ snapshot, number, total, previous, onDelete }:
   const analysis = useMemo(() => analyzeRelationships(snapshot), [snapshot])
   const { summary } = snapshot
   const delta = (key: keyof typeof summary) => (previous ? summary[key] - previous.summary[key] : undefined)
+  const exportAction = (kind: ExportListKind & keyof typeof analysis) => (
+    <ExportCsvButton
+      compact
+      accounts={analysis[kind]}
+      kind={kind}
+      filename={buildExportFilename({ kind, snapshotDate: snapshot.createdAt })}
+    />
+  )
 
   return (
     <div className="space-y-6">
@@ -92,6 +102,7 @@ export function SnapshotDetails({ snapshot, number, total, previous, onDelete }:
             title="Not following back"
             description="You follow them; they don’t follow you"
             accounts={analysis.notFollowingBack}
+            action={exportAction('notFollowingBack')}
             tone="warning"
             emptyText="Everyone you follow follows you back."
           />
@@ -99,6 +110,7 @@ export function SnapshotDetails({ snapshot, number, total, previous, onDelete }:
             title="Mutual followers"
             description="You follow each other"
             accounts={analysis.mutual}
+            action={exportAction('mutual')}
             tone="success"
             emptyText="No mutual followers."
           />
@@ -106,6 +118,7 @@ export function SnapshotDetails({ snapshot, number, total, previous, onDelete }:
             title="Followers only"
             description="They follow you; you don’t follow them"
             accounts={analysis.followersOnly}
+            action={exportAction('followersOnly')}
             tone="accent"
             emptyText="You follow back all your followers."
           />

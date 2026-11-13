@@ -48,6 +48,12 @@ export function UploadDialogProvider({ children }: { children: ReactNode }) {
   const [open, setOpen] = useState(false)
   const [state, setState] = useState<UploadState>(INITIAL_STATE)
   const taskRef = useRef<ImportTask | null>(null)
+  /**
+   * Incremented whenever the dialog is closed or reset. Async work started in an
+   * earlier session must not update the dialog afterwards (e.g. a save finishing
+   * after the user closed the dialog would otherwise reappear on reopen).
+   */
+  const sessionRef = useRef(0)
 
   const openUploadDialog = useCallback(() => setOpen(true), [])
   const contextValue = useMemo(() => ({ openUploadDialog }), [openUploadDialog])
@@ -60,10 +66,15 @@ export function UploadDialogProvider({ children }: { children: ReactNode }) {
     taskRef.current = null
   }
 
-  function close() {
+  function resetDialog() {
     cancelImport()
-    setOpen(false)
+    sessionRef.current++
     setState(INITIAL_STATE)
+  }
+
+  function close() {
+    resetDialog()
+    setOpen(false)
   }
 
   function handleFileSelected(file: File) {
@@ -73,6 +84,7 @@ export function UploadDialogProvider({ children }: { children: ReactNode }) {
 
   async function runImport(file: File) {
     cancelImport()
+    const session = ++sessionRef.current
     setState({ status: 'processing', file, progress: { stage: 'reading', percent: 0 } })
 
     const task = startImport(file, (progress) =>
@@ -89,9 +101,20 @@ export function UploadDialogProvider({ children }: { children: ReactNode }) {
     }
 
     // Each successful import becomes a new snapshot; cancelled imports never reach this point.
+    // The save is not tied to the dialog: closing the dialog meanwhile still keeps the snapshot.
     const snapshot = createSnapshotFromImport(result.data)
     const replacedDemoData = isDemoData
+    setState({ status: 'processing', file, progress: { stage: 'done', percent: 100 } })
     const saved = await addSnapshot(snapshot)
+    const toast = {
+      variant: saved.ok ? ('success' as const) : ('warning' as const),
+      title: saved.ok ? 'Snapshot saved' : 'Imported, but not saved',
+      description: saved.ok
+        ? `${formatNumber(result.data.dataset.followers.length)} followers and ${formatNumber(result.data.dataset.following.length)} following found.`
+        : saved.error.message,
+    }
+    showToast(toast)
+    if (sessionRef.current !== session) return // dialog was closed or reset while saving
     setState({
       status: 'success',
       file,
@@ -100,17 +123,11 @@ export function UploadDialogProvider({ children }: { children: ReactNode }) {
       replacedDemoData,
       saveError: saved.ok ? null : saved.error,
     })
-    showToast({
-      variant: saved.ok ? 'success' : 'warning',
-      title: saved.ok ? 'Snapshot saved' : 'Imported, but not saved',
-      description: saved.ok
-        ? `${formatNumber(result.data.dataset.followers.length)} followers and ${formatNumber(result.data.dataset.following.length)} following found.`
-        : saved.error.message,
-    })
   }
 
   function handleCancelImport() {
     cancelImport()
+    sessionRef.current++
     setState((current) => ({ status: 'idle', file: current.file, validationError: null }))
   }
 
@@ -136,7 +153,7 @@ export function UploadDialogProvider({ children }: { children: ReactNode }) {
               selectedFile={state.file}
               error={state.validationError}
               onFileSelected={handleFileSelected}
-              onClear={() => setState(INITIAL_STATE)}
+              onClear={resetDialog}
             />
             <div>
               <h3 className="text-xs font-semibold tracking-wide text-fg-muted uppercase">How to get your export</h3>
@@ -163,7 +180,12 @@ export function UploadDialogProvider({ children }: { children: ReactNode }) {
   function renderFooter() {
     switch (state.status) {
       case 'processing':
-        return <Button onClick={handleCancelImport}>Cancel import</Button>
+        // Once parsing is done the snapshot is being saved; it can no longer be cancelled.
+        return state.progress.stage === 'done' ? (
+          <Button disabled>Saving…</Button>
+        ) : (
+          <Button onClick={handleCancelImport}>Cancel import</Button>
+        )
       case 'success':
         return (
           <>
@@ -182,7 +204,7 @@ export function UploadDialogProvider({ children }: { children: ReactNode }) {
       case 'error':
         return (
           <>
-            <Button onClick={() => setState(INITIAL_STATE)}>Choose another file</Button>
+            <Button onClick={resetDialog}>Choose another file</Button>
             {RETRYABLE_ERRORS.has(state.error.code) && (
               <Button variant="primary" onClick={() => void runImport(state.file)}>
                 Try again

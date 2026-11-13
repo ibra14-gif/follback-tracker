@@ -1,5 +1,6 @@
 import { Menu, X } from 'lucide-react'
-import { useEffect, useState, type ReactNode } from 'react'
+import { useCallback, useRef, useState, type ReactNode } from 'react'
+import { useFocusTrap } from '@/hooks/useFocusTrap'
 import type { RouteId } from '@/hooks/useHashRoute'
 import { Logo } from './Logo'
 import { Sidebar } from './Sidebar'
@@ -9,17 +10,15 @@ interface AppLayoutProps {
   children: ReactNode
 }
 
+const MOBILE_NAV_ID = 'mobile-navigation'
+
 export function AppLayout({ currentRoute, children }: AppLayoutProps) {
   const [mobileNavOpen, setMobileNavOpen] = useState(false)
+  const drawerRef = useRef<HTMLDivElement>(null)
+  const closeMobileNav = useCallback(() => setMobileNavOpen(false), [])
 
-  useEffect(() => {
-    if (!mobileNavOpen) return
-    const handleKeyDown = (event: KeyboardEvent) => {
-      if (event.key === 'Escape') setMobileNavOpen(false)
-    }
-    document.addEventListener('keydown', handleKeyDown)
-    return () => document.removeEventListener('keydown', handleKeyDown)
-  }, [mobileNavOpen])
+  // Focus moves into the drawer, stays there, and returns to the menu button on close.
+  useFocusTrap(drawerRef, mobileNavOpen, closeMobileNav)
 
   return (
     <div className="min-h-screen">
@@ -47,7 +46,8 @@ export function AppLayout({ currentRoute, children }: AppLayoutProps) {
           onClick={() => setMobileNavOpen(true)}
           aria-label="Open navigation"
           aria-expanded={mobileNavOpen}
-          className="flex size-9 items-center justify-center rounded-lg text-fg-muted hover:bg-card hover:text-fg"
+          aria-controls={MOBILE_NAV_ID}
+          className="flex size-9 items-center justify-center rounded-lg text-fg-muted hover:bg-card hover:text-fg focus-visible:outline-2 focus-visible:outline-accent"
         >
           <Menu className="size-5" aria-hidden="true" />
         </button>
@@ -55,22 +55,31 @@ export function AppLayout({ currentRoute, children }: AppLayoutProps) {
 
       {/* Mobile drawer */}
       {mobileNavOpen && (
-        <div className="fixed inset-0 z-40 lg:hidden" role="dialog" aria-modal="true" aria-label="Navigation">
+        <div className="fixed inset-0 z-40 lg:hidden">
           <div
             className="absolute inset-0 animate-fade-in bg-black/60 backdrop-blur-sm"
-            onClick={() => setMobileNavOpen(false)}
+            onClick={closeMobileNav}
             aria-hidden="true"
           />
-          <div className="absolute inset-y-0 left-0 w-72 max-w-[85vw] animate-slide-in-left border-r border-line shadow-2xl">
-            <Sidebar currentRoute={currentRoute} onNavigate={() => setMobileNavOpen(false)} />
+          <div
+            ref={drawerRef}
+            id={MOBILE_NAV_ID}
+            role="dialog"
+            aria-modal="true"
+            aria-label="Navigation"
+            tabIndex={-1}
+            className="absolute inset-y-0 left-0 flex w-72 max-w-[85vw] animate-slide-in-left flex-col border-r border-line shadow-2xl focus:outline-none"
+          >
+            {/* Close button first in DOM order so it receives focus on open. */}
             <button
               type="button"
-              onClick={() => setMobileNavOpen(false)}
+              onClick={closeMobileNav}
               aria-label="Close navigation"
-              className="absolute top-4 right-3 flex size-8 items-center justify-center rounded-lg text-fg-muted hover:bg-card hover:text-fg"
+              className="absolute top-4 right-3 z-10 flex size-8 items-center justify-center rounded-lg text-fg-muted hover:bg-card hover:text-fg focus-visible:outline-2 focus-visible:outline-accent"
             >
               <X className="size-4" aria-hidden="true" />
             </button>
+            <Sidebar currentRoute={currentRoute} onNavigate={closeMobileNav} />
           </div>
         </div>
       )}

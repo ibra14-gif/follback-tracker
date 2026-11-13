@@ -136,6 +136,34 @@ merged, and the original spelling is kept in `displayUsername` for display.
 The app starts empty. **Explore demo data** loads synthetic snapshots; the first
 real import replaces them.
 
+## Snapshot comparison
+
+The Compare page diffs an older and a newer snapshot (`compareSnapshots` in
+`src/services/analysis/relationshipAnalysis.ts`):
+
+| Result | Definition |
+| --- | --- |
+| New followers | In newer followers, not in older followers |
+| Lost followers | In older followers, not in newer followers |
+| New following | In newer following, not in older following |
+| Unfollowed | In older following, not in newer following |
+| Newly not following back | Mutual in older; in newer you still follow them but they don't follow you |
+| No longer not following back | Not following back in older; mutual in newer |
+
+Results are observed differences between two exports. A missing account may have
+unfollowed, but may also have been deactivated, deleted, renamed or restricted.
+
+## CSV export
+
+`src/services/export/` exports any account list with PapaParse (loaded on demand):
+
+- Columns: `Username`, `Profile URL`, a list-specific date column (`YYYY-MM-DD`), `List`.
+- RFC 4180 quoting, CRLF line endings, UTF-8 with BOM (opens correctly in Excel).
+- Values that could run as spreadsheet formulas (`=`, `+`, `-`, `@`) are neutralized.
+- Filenames: `followback-<list>-<date>.csv`, or `followback-<list>-<from>-to-<to>.csv`
+  for comparisons; `-filtered` when a search or period filter was applied.
+- Files are generated and downloaded locally; the temporary object URL is revoked.
+
 ## Local storage (snapshot history)
 
 Every successful import is saved as a new snapshot in **IndexedDB, in the current

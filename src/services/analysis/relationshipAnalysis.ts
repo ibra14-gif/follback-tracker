@@ -125,21 +125,37 @@ function toMap(accounts: AccountEntry[]): Map<string, AccountEntry> {
   return new Map(accounts.map((account) => [account.username, account]))
 }
 
-/** Compares an older `base` snapshot against a newer `target` snapshot. */
+/** Accounts in `source` whose key is also in `include`. */
+function intersection(source: AccountEntry[], include: ReadonlyMap<string, unknown>): AccountEntry[] {
+  return source.filter((account) => include.has(account.username))
+}
+
+/**
+ * Compares an older `base` snapshot against a newer `target` snapshot.
+ *
+ * - newFollowers / lostFollowers: followers added / removed.
+ * - newFollowing / unfollowed: accounts you started / stopped following.
+ * - newlyNotFollowingBack: mutual before; now you still follow them but they
+ *   don't follow you. (If you unfollowed them, they appear in `unfollowed`.)
+ * - noLongerNotFollowingBack: not following back before; mutual now.
+ *
+ * These are observed differences between two exports, not proof of why an
+ * account changed (it may have been deactivated, renamed or deleted).
+ */
 export function compareSnapshots(base: AccountLists, target: AccountLists): SnapshotComparison {
   const baseFollowers = indexAccounts(base.followers)
   const targetFollowers = indexAccounts(target.followers)
   const baseFollowing = indexAccounts(base.following)
   const targetFollowing = indexAccounts(target.following)
-  const baseNotFollowingBack = toMap(analyzeRelationships(base).notFollowingBack)
-  const targetNotFollowingBack = toMap(analyzeRelationships(target).notFollowingBack)
+  const baseAnalysis = analyzeRelationships(base)
+  const targetAnalysis = analyzeRelationships(target)
 
   return {
     newFollowers: difference(targetFollowers, baseFollowers),
     lostFollowers: difference(baseFollowers, targetFollowers),
     newFollowing: difference(targetFollowing, baseFollowing),
     unfollowed: difference(baseFollowing, targetFollowing),
-    addedNotFollowingBack: difference(targetNotFollowingBack, baseNotFollowingBack),
-    removedNotFollowingBack: difference(baseNotFollowingBack, targetNotFollowingBack),
+    newlyNotFollowingBack: intersection(targetAnalysis.notFollowingBack, toMap(baseAnalysis.mutual)),
+    noLongerNotFollowingBack: intersection(targetAnalysis.mutual, toMap(baseAnalysis.notFollowingBack)),
   }
 }

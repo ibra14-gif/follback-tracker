@@ -23,23 +23,46 @@ export interface FollowbackDB extends DBSchema {
 
 export type FollowbackDatabase = IDBPDatabase<FollowbackDB>
 
-export async function openFollowbackDatabase(name: string = DB_NAME): Promise<FollowbackDatabase> {
+export interface OpenDatabaseOptions {
+  name?: string
+  /** Schema version to open. Only tests pass anything other than DB_VERSION. */
+  version?: number
+  /**
+   * Called when this connection stops being usable: another tab requested a
+   * version change or deleted the database (`versionchange`), or the browser
+   * closed it unexpectedly. The caller should drop it and reconnect on next use.
+   */
+  onConnectionLost?: () => void
+}
+
+export async function openFollowbackDatabase({
+  name = DB_NAME,
+  version = DB_VERSION,
+  onConnectionLost,
+}: OpenDatabaseOptions = {}): Promise<FollowbackDatabase> {
   if (typeof indexedDB === 'undefined') throw new StorageError('UNAVAILABLE')
 
   try {
-    const db = await openDB<FollowbackDB>(name, DB_VERSION, {
+    const db = await openDB<FollowbackDB>(name, version, {
       upgrade(database, oldVersion) {
+        // Migrations are additive, so existing snapshots are preserved.
         if (oldVersion < 1) {
           const store = database.createObjectStore(SNAPSHOT_STORE, { keyPath: 'id' })
           store.createIndex('by-createdAt', 'createdAt')
         }
       },
       blocked() {
-        // An older connection in another tab is preventing an upgrade; it will close itself (see `blocking`).
+        // Another tab still holds an older connection; it closes itself in its `blocking` handler.
       },
       blocking() {
-        // A newer version wants to upgrade: release this connection so it can proceed.
+        // `versionchange`: another tab wants to upgrade or delete the database.
+        // Release this connection immediately so it isn't blocked, and let the
+        // repository open a fresh one for the next operation.
         db.close()
+        onConnectionLost?.()
+      },
+      terminated() {
+        onConnectionLost?.()
       },
     })
     return db

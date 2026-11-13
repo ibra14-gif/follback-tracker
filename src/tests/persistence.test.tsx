@@ -1,8 +1,12 @@
 import { act, fireEvent, render, screen, waitFor, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
-import { describe, expect, it } from 'vitest'
+import { describe, expect, it, vi } from 'vitest'
 import App from '@/App'
-import { snapshotRepository } from '@/services/storage/snapshotRepository'
+import {
+  createSnapshotRepository,
+  snapshotRepository,
+  type SnapshotRepository,
+} from '@/services/storage/snapshotRepository'
 import { buildStandardExport, buildZip, followersJson, followingJson, toZipFile } from '@/tests/fixtures/instagramExport'
 
 async function renderApp(hash = '') {
@@ -151,5 +155,70 @@ describe('snapshot persistence', () => {
     expect((await snapshotRepository.listSnapshots()).snapshots).toHaveLength(0)
     await reload(view)
     expect(screen.getByText('Welcome to FollowBack Tracker')).toBeInTheDocument()
+  })
+
+  it('keeps the snapshot but shows no stale result when the dialog is closed while saving', async () => {
+    const user = userEvent.setup()
+    const storage = createSnapshotRepository()
+    let releaseSave: () => void = () => {}
+    const saveGate = new Promise<void>((resolve) => {
+      releaseSave = resolve
+    })
+    const saveStarted = vi.fn()
+    // Same storage, but saving waits until the test releases it.
+    const slowRepository: SnapshotRepository = {
+      ...storage,
+      saveSnapshot: async (snapshot) => {
+        saveStarted()
+        await saveGate
+        return storage.saveSnapshot(snapshot)
+      },
+    }
+
+    window.location.hash = ''
+    render(<App repository={slowRepository} />)
+    await waitFor(() => expect(screen.queryByText('Loading saved snapshots…')).not.toBeInTheDocument())
+
+    await user.click(screen.getAllByRole('button', { name: 'Upload ZIP' })[0]!)
+    const dialog = screen.getByRole('dialog', { name: 'Upload Instagram data export' })
+    await user.upload(within(dialog).getByTestId('upload-input'), await buildStandardExport())
+    await user.click(within(dialog).getByRole('button', { name: 'Analyze export' }))
+
+    await waitFor(() => expect(saveStarted).toHaveBeenCalledOnce())
+    // While saving, the import can no longer be cancelled.
+    expect(within(dialog).getByRole('button', { name: 'Saving…' })).toBeDisabled()
+    expect(within(dialog).getByText('Saving snapshot')).toBeInTheDocument()
+
+    await user.click(within(dialog).getByRole('button', { name: 'Close dialog' }))
+    expect(screen.queryByRole('dialog')).not.toBeInTheDocument()
+
+    // The save completes after the dialog closed.
+    await act(async () => {
+      releaseSave()
+      await new Promise((resolve) => setTimeout(resolve, 50))
+    })
+    expect((await storage.listSnapshots()).snapshots).toHaveLength(1)
+    expect(screen.getByText('Snapshot saved')).toBeInTheDocument()
+    expect(screen.getByRole('region', { name: 'Key metrics' })).toBeInTheDocument()
+
+    // Reopening shows a fresh dialog, not the previous result.
+    await user.click(screen.getAllByRole('button', { name: 'Upload ZIP' })[0]!)
+    const reopened = screen.getByRole('dialog', { name: 'Upload Instagram data export' })
+    expect(within(reopened).queryByText('Import complete')).not.toBeInTheDocument()
+    expect(within(reopened).getByText(/Drag & drop/)).toBeInTheDocument()
+    expect(within(reopened).getByRole('button', { name: 'Analyze export' })).toBeDisabled()
+    storage.close()
+  })
+
+  it('still loads every saved snapshot after the stabilization changes', async () => {
+    let view = await renderApp()
+    await closeDialog(await importExport(await buildStandardExport()))
+    await closeDialog(await importExport(await smallExport()))
+    view = await reload(view, '#/history')
+    expect(screen.getByText('2 snapshots')).toBeInTheDocument()
+    view = await reload(view, '#/dashboard')
+    const metrics = screen.getByRole('region', { name: 'Key metrics' })
+    expect(within(metrics).getByText('Following').closest('div.group')?.querySelector('p')).toHaveTextContent('2')
+    view.unmount()
   })
 })

@@ -232,4 +232,30 @@ describe('App', () => {
     // The demo data is untouched after a failed import.
     expect(screen.getAllByText('Synthetic demo data').length).toBeGreaterThan(0)
   })
+
+  it('keeps keyboard focus inside the mobile navigation and restores it on close', async () => {
+    const user = userEvent.setup()
+    renderAt('')
+    const menuButton = screen.getByRole('button', { name: 'Open navigation' })
+    expect(menuButton).toHaveAttribute('aria-controls', 'mobile-navigation')
+
+    await user.click(menuButton)
+    const drawer = screen.getByRole('dialog', { name: 'Navigation' })
+    expect(menuButton).toHaveAttribute('aria-expanded', 'true')
+    expect(drawer).toContainElement(document.activeElement as HTMLElement)
+    expect(document.activeElement).toHaveAccessibleName('Close navigation')
+
+    // Shift+Tab from the first element wraps to the last; Tab from the last wraps to the first.
+    await user.tab({ shift: true })
+    expect(drawer).toContainElement(document.activeElement as HTMLElement)
+    const last = document.activeElement
+    await user.tab()
+    expect(document.activeElement).toHaveAccessibleName('Close navigation')
+    expect(last).not.toBe(document.activeElement)
+
+    await user.keyboard('{Escape}')
+    expect(screen.queryByRole('dialog', { name: 'Navigation' })).not.toBeInTheDocument()
+    expect(document.activeElement).toBe(menuButton)
+    expect(document.body.style.overflow).toBe('')
+  })
 })

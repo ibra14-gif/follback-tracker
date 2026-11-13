@@ -3,7 +3,7 @@
  * writes snapshots; nothing here ever leaves the browser.
  */
 import type { Snapshot } from '@/types'
-import { DB_NAME, openFollowbackDatabase, SNAPSHOT_STORE, type FollowbackDatabase } from './database'
+import { DB_NAME, DB_VERSION, openFollowbackDatabase, SNAPSHOT_STORE, type FollowbackDatabase } from './database'
 import { fromRecord, toRecord } from './snapshotRecord'
 import { toStorageError } from './storageErrors'
 
@@ -24,29 +24,57 @@ export interface SnapshotRepository {
   close(): void
 }
 
-export function createSnapshotRepository({ dbName = DB_NAME }: { dbName?: string } = {}): SnapshotRepository {
+interface RepositoryOptions {
+  dbName?: string
+  /** Schema version to open; only tests override this. */
+  dbVersion?: number
+}
+
+/** The connection was closed underneath an operation (e.g. by a `versionchange`). */
+function isClosedConnectionError(error: unknown): boolean {
+  return typeof error === 'object' && error !== null && 'name' in error && error.name === 'InvalidStateError'
+}
+
+export function createSnapshotRepository({ dbName = DB_NAME, dbVersion = DB_VERSION }: RepositoryOptions = {}): SnapshotRepository {
   let connection: { factory: IDBFactory; promise: Promise<FollowbackDatabase> } | null = null
 
-  /** Opens lazily and reconnects if the IndexedDB factory changed (e.g. reset between tests). */
+  function dropConnection(promise: Promise<FollowbackDatabase>) {
+    if (connection?.promise === promise) connection = null
+  }
+
+  /**
+   * Opens lazily and caches the connection. A fresh connection is opened when the
+   * cached one was closed (another tab's `versionchange`, browser termination),
+   * when a previous open failed, or when the IndexedDB factory changed (tests).
+   */
   function getDatabase(): Promise<FollowbackDatabase> {
     const factory = typeof indexedDB === 'undefined' ? null : indexedDB
-    if (!connection || connection.factory !== factory) {
-      const promise = openFollowbackDatabase(dbName)
-      // Allow a retry after a failed open instead of caching the failure.
-      promise.catch(() => {
-        if (connection?.promise === promise) connection = null
-      })
-      connection = factory ? { factory, promise } : null
-      return promise
-    }
-    return connection.promise
+    if (connection && connection.factory === factory) return connection.promise
+
+    let promise: Promise<FollowbackDatabase>
+    promise = openFollowbackDatabase({
+      name: dbName,
+      version: dbVersion,
+      onConnectionLost: () => dropConnection(promise),
+    })
+    // Allow a retry after a failed open instead of caching the failure.
+    promise.catch(() => dropConnection(promise))
+    connection = factory ? { factory, promise } : null
+    return promise
   }
 
   async function run<T>(operation: (db: FollowbackDatabase) => Promise<T>): Promise<T> {
     try {
       return await operation(await getDatabase())
     } catch (error) {
-      throw toStorageError(error)
+      if (!isClosedConnectionError(error)) throw toStorageError(error)
+      // The connection closed mid-flight: reconnect once and retry.
+      connection = null
+      try {
+        return await operation(await getDatabase())
+      } catch (retryError) {
+        throw toStorageError(retryError)
+      }
     }
   }
 

@@ -3,7 +3,8 @@
  *
  * Generates a deterministic history of fake snapshots so the interface can be
  * demonstrated without any personal data. Usernames are random combinations of
- * dictionary words. Replaced by real, locally parsed exports in later phases.
+ * dictionary words. Shown only when the user chooses "Explore demo data", kept
+ * in memory, and never saved to browser storage.
  */
 import type { AccountEntry, Snapshot } from '@/types'
 

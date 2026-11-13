@@ -6,7 +6,7 @@ const STAGE_LABELS: Record<ImportStage, string> = {
   reading: 'Reading file',
   unzipping: 'Opening ZIP archive',
   parsing: 'Extracting followers and following',
-  done: 'Finishing up',
+  done: 'Saving snapshot',
 }
 
 interface ImportProgressViewProps {

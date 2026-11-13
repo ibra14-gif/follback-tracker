@@ -2,6 +2,7 @@ import { useMemo, useState } from 'react'
 import { AccountFilters } from '@/components/accounts/AccountFilters'
 import { AccountList } from '@/components/accounts/AccountList'
 import { CategoryEmptyState } from '@/components/accounts/CategoryEmptyState'
+import { ExportCsvButton } from '@/components/export/ExportCsvButton'
 import { DemoBadge } from '@/components/layout/DemoBadge'
 import { PageHeader } from '@/components/layout/PageHeader'
 import { Card } from '@/components/ui/Card'
@@ -11,6 +12,7 @@ import { useSnapshots } from '@/context/snapshots-context'
 import { navigate } from '@/hooks/useHashRoute'
 import type { RelationshipCategory } from '@/types'
 import { analyzeRelationships, RELATIONSHIP_CATEGORIES } from '@/services/analysis/relationshipAnalysis'
+import { buildExportFilename } from '@/services/export/exportLists'
 import {
   DEFAULT_DIRECTION,
   filterAccounts,
@@ -130,7 +132,19 @@ export function AccountsPage({ params }: AccountsPageProps) {
           ) : (
             <>
               <div className="space-y-4 border-b border-line p-4 sm:p-5">
-                <p className="text-sm text-fg-muted">{meta.description}</p>
+                <div className="flex flex-wrap items-center justify-between gap-3">
+                  <p className="text-sm text-fg-muted">{meta.description}</p>
+                  {/* Exports exactly the rows matching the current search and period, in the current order. */}
+                  <ExportCsvButton
+                    accounts={filtered}
+                    kind={tab}
+                    filename={buildExportFilename({
+                      kind: tab,
+                      snapshotDate: latest.createdAt,
+                      filtered: query.trim() !== '' || period !== 'all',
+                    })}
+                  />
+                </div>
                 <AccountFilters
                   query={query}
                   sortField={sortField}

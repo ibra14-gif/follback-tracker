@@ -68,7 +68,7 @@ export function FollowerActivityChart({ snapshots }: FollowerActivityChartProps)
     <Card className="flex h-full flex-col">
       <CardHeader
         title="Follower activity"
-        description={`Followers and following across ${points.length} snapshots`}
+        description={`Followers and following across ${points.length} ${points.length === 1 ? 'snapshot' : 'snapshots'}`}
         action={
           <div className="flex rounded-lg border border-line bg-canvas/50 p-0.5" role="group" aria-label="Display as">
             {(

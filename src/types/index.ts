@@ -45,8 +45,8 @@ export interface SnapshotComparison {
   lostFollowers: AccountEntry[]
   newFollowing: AccountEntry[]
   unfollowed: AccountEntry[]
-  /** Accounts that entered the "not following back" list. */
-  addedNotFollowingBack: AccountEntry[]
-  /** Accounts that left the "not following back" list. */
-  removedNotFollowingBack: AccountEntry[]
+  /** Mutual in the older snapshot; in the newer one you still follow them but they don't follow you. */
+  newlyNotFollowingBack: AccountEntry[]
+  /** Not following back in the older snapshot; mutual in the newer one. */
+  noLongerNotFollowingBack: AccountEntry[]
 }

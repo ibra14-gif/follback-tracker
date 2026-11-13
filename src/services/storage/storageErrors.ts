@@ -1,4 +1,4 @@
-export type StorageErrorCode = 'UNAVAILABLE' | 'QUOTA_EXCEEDED' | 'DUPLICATE' | 'BLOCKED' | 'UNKNOWN'
+export type StorageErrorCode = 'UNAVAILABLE' | 'QUOTA_EXCEEDED' | 'DUPLICATE' | 'BLOCKED' | 'VERSION_CHANGED' | 'UNKNOWN'
 
 export interface StorageErrorInfo {
   code: StorageErrorCode
@@ -11,6 +11,7 @@ const MESSAGES: Record<StorageErrorCode, string> = {
   QUOTA_EXCEEDED: 'Your browser’s storage is full. Delete old snapshots or free up space to save new ones.',
   DUPLICATE: 'A snapshot with this ID already exists. It was not overwritten.',
   BLOCKED: 'FollowBack Tracker is open in another tab with an older version. Close other tabs and reload.',
+  VERSION_CHANGED: 'FollowBack Tracker was updated in another tab. Reload this page to keep using your saved snapshots.',
   UNKNOWN: 'Browser storage could not be accessed.',
 }
 
@@ -42,7 +43,8 @@ export function toStorageError(error: unknown): StorageError {
     case 'NotFoundError':
       return new StorageError('UNAVAILABLE')
     case 'VersionError':
-      return new StorageError('BLOCKED')
+      // The stored database is newer than this tab's code (upgraded by another tab).
+      return new StorageError('VERSION_CHANGED')
     default:
       return new StorageError('UNKNOWN')
   }

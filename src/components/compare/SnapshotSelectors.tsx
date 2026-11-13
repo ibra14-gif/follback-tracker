@@ -3,7 +3,7 @@ import { Button } from '@/components/ui/Button'
 import { Card } from '@/components/ui/Card'
 import { Select, type SelectOption } from '@/components/ui/Select'
 import type { SnapshotWithSummary } from '@/types'
-import { formatDate, formatNumber } from '@/utils/format'
+import { formatDateTime, formatNumber } from '@/utils/format'
 
 interface SnapshotSelectorsProps {
   snapshots: SnapshotWithSummary[]
@@ -24,16 +24,17 @@ export function SnapshotSelectors({
 }: SnapshotSelectorsProps) {
   const options: SelectOption<string>[] = snapshots.map((snapshot, index) => ({
     value: snapshot.id,
-    label: `${formatDate(snapshot.createdAt)} · ${formatNumber(snapshot.summary.followers)} followers${index === 0 ? ' (latest)' : ''}`,
+    // Include the time so snapshots imported on the same day are distinguishable.
+    label: `${formatDateTime(snapshot.createdAt)} · ${formatNumber(snapshot.summary.followers)} followers${index === 0 ? ' (latest)' : ''}`,
   }))
 
   return (
     <Card className="flex flex-col gap-3 p-4 sm:flex-row sm:items-end">
-      <Select label="From (older snapshot)" value={baseId} options={options} onChange={onBaseChange} className="flex-1" />
+      <Select label="Older snapshot" value={baseId} options={options} onChange={onBaseChange} className="flex-1" />
       <Button variant="secondary" size="icon" onClick={onSwap} aria-label="Swap snapshots" title="Swap snapshots" className="self-center sm:mb-0.5 sm:self-auto">
         <ArrowLeftRight aria-hidden="true" />
       </Button>
-      <Select label="To (newer snapshot)" value={targetId} options={options} onChange={onTargetChange} className="flex-1" />
+      <Select label="Newer snapshot" value={targetId} options={options} onChange={onTargetChange} className="flex-1" />
     </Card>
   )
 }

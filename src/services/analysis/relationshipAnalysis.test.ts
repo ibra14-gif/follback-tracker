@@ -169,19 +169,109 @@ describe('summarizeSnapshot', () => {
 })
 
 describe('compareSnapshots', () => {
-  it('reports follower, following and non-follow-back changes case-insensitively', () => {
-    const base = { followers: [acc('Mutual_One'), acc('fan_only')], following: [acc('mutual_one'), acc('ghost')] }
-    const target = {
-      followers: [acc('MUTUAL_ONE'), acc('Ghost'), acc('newcomer')],
-      following: [acc('mutual_one'), acc('ghost'), acc('celebrity')],
-    }
-    const result = compareSnapshots(base, target)
+  // Synthetic scenario covering every category and its edge cases.
+  const older = {
+    followers: [
+      acc('mutual_stays'),
+      acc('mutual_leaves'), // they stop following you
+      acc('mutual_you_drop'), // you stop following them, they still follow you
+      acc('fan_leaves'),
+      acc('Case_User'),
+    ],
+    following: [
+      acc('mutual_stays'),
+      acc('mutual_leaves'),
+      acc('mutual_you_drop'),
+      acc('ghost_follows_back'), // didn't follow you back, later does
+      acc('ghost_you_drop'), // didn't follow you back, you unfollow
+      acc('ghost_stays'),
+      acc('case_user'),
+    ],
+  }
+  const newer = {
+    followers: [acc('mutual_stays'), acc('mutual_you_drop'), acc('ghost_follows_back'), acc('newcomer'), acc('CASE_USER')],
+    following: [
+      acc('mutual_stays'),
+      acc('mutual_leaves'),
+      acc('ghost_follows_back'),
+      acc('ghost_stays'),
+      acc('brand_new_follow'),
+      acc('Case_User'),
+    ],
+  }
+  const result = compareSnapshots(older, newer)
 
-    expect(keys(result.newFollowers)).toEqual(['ghost', 'newcomer'])
-    expect(keys(result.lostFollowers)).toEqual(['fan_only'])
-    expect(keys(result.newFollowing)).toEqual(['celebrity'])
-    expect(result.unfollowed).toEqual([])
-    expect(keys(result.addedNotFollowingBack)).toEqual(['celebrity'])
-    expect(keys(result.removedNotFollowingBack)).toEqual(['ghost'])
+  it('finds new followers (in newer followers only)', () => {
+    expect(keys(result.newFollowers)).toEqual(['ghost_follows_back', 'newcomer'])
+  })
+
+  it('finds lost followers (in older followers only)', () => {
+    expect(keys(result.lostFollowers)).toEqual(['fan_leaves', 'mutual_leaves'])
+  })
+
+  it('finds new following (in newer following only)', () => {
+    expect(keys(result.newFollowing)).toEqual(['brand_new_follow'])
+  })
+
+  it('finds unfollowed accounts (in older following only)', () => {
+    expect(keys(result.unfollowed)).toEqual(['ghost_you_drop', 'mutual_you_drop'])
+  })
+
+  it('finds accounts newly not following back (were mutual, now only you follow them)', () => {
+    expect(keys(result.newlyNotFollowingBack)).toEqual(['mutual_leaves'])
+    // You unfollowed a mutual: that is "unfollowed", not "not following back".
+    expect(keys(result.newlyNotFollowingBack)).not.toContain('mutual_you_drop')
+  })
+
+  it('finds accounts no longer not following back (now mutual)', () => {
+    expect(keys(result.noLongerNotFollowingBack)).toEqual(['ghost_follows_back'])
+    // Dropping a non-follower removes them from the list but they did not follow back.
+    expect(keys(result.noLongerNotFollowingBack)).not.toContain('ghost_you_drop')
+  })
+
+  it('ignores username casing and unchanged accounts', () => {
+    const everything = Object.values(result).flat().map((a) => a.username)
+    expect(everything).not.toContain('case_user')
+    expect(everything).not.toContain('mutual_stays')
+    expect(everything).not.toContain('ghost_stays')
+  })
+
+  it('returns no changes for identical snapshots', () => {
+    const same = compareSnapshots(older, { followers: [...older.followers], following: [...older.following] })
+    expect(Object.values(same).every((list) => list.length === 0)).toBe(true)
+  })
+
+  it('handles empty snapshots', () => {
+    const empty = { followers: [], following: [] }
+    expect(Object.values(compareSnapshots(empty, empty)).every((list) => list.length === 0)).toBe(true)
+
+    const fromEmpty = compareSnapshots(empty, newer)
+    expect(fromEmpty.newFollowers).toHaveLength(5)
+    expect(fromEmpty.newFollowing).toHaveLength(6)
+    expect(fromEmpty.lostFollowers).toEqual([])
+    expect(fromEmpty.newlyNotFollowingBack).toEqual([])
+    expect(fromEmpty.noLongerNotFollowingBack).toEqual([])
+
+    const toEmpty = compareSnapshots(older, empty)
+    expect(toEmpty.lostFollowers).toHaveLength(5)
+    expect(toEmpty.unfollowed).toHaveLength(7)
+    expect(toEmpty.newlyNotFollowingBack).toEqual([])
+  })
+
+  it('never lists an account twice, even with duplicate input', () => {
+    const dup = compareSnapshots(
+      { followers: [], following: [acc('sample_x'), acc('SAMPLE_X')] },
+      { followers: [acc('sample_x'), acc('Sample_X')], following: [acc('sample_x')] },
+    )
+    expect(keys(dup.newFollowers)).toEqual(['sample_x'])
+    expect(keys(dup.noLongerNotFollowingBack)).toEqual(['sample_x'])
+  })
+
+  it('keeps the original display spelling', () => {
+    const shownResult = compareSnapshots(
+      { followers: [], following: [] },
+      { followers: [acc('Sample.Display')], following: [] },
+    )
+    expect(shownResult.newFollowers[0]).toMatchObject({ username: 'sample.display', displayUsername: 'Sample.Display' })
   })
 })
