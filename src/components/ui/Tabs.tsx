@@ -72,7 +72,7 @@ export function Tabs<T extends string>({ items, value, onChange, label, idPrefix
               <span
                 className={cn(
                   'rounded px-1.5 text-xs tabular-nums',
-                  selected ? 'bg-accent/15 text-accent' : 'bg-line/60 text-fg-muted',
+                  selected ? 'bg-accent/15 text-accent-hover' : 'bg-line/60 text-fg-muted',
                 )}
               >
                 {formatNumber(item.count)}

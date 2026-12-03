@@ -136,6 +136,18 @@ merged, and the original spelling is kept in `displayUsername` for display.
 The app starts empty. **Explore demo data** loads synthetic snapshots; the first
 real import replaces them.
 
+## Security
+
+- No Instagram login, passwords, tokens or cookies; no scraping or network calls.
+- Production builds ship a strict Content Security Policy (see `vite.config.ts`):
+  `default-src 'self'`, `connect-src 'self'`, no inline scripts, no plugins. The
+  browser blocks any request to another origin. The dev server omits it because
+  hot reloading needs inline scripts.
+- Imported usernames are validated and rendered as text only; profile links are
+  always built as `https://www.instagram.com/<username>/` and open with
+  `rel="noopener noreferrer"`.
+- Untrusted ZIP input is size-limited (archive, entry count, uncompressed entry size).
+
 ## Snapshot comparison
 
 The Compare page diffs an older and a newer snapshot (`compareSnapshots` in
