@@ -1,7 +1,20 @@
 import { CircleCheck, HardDrive, TriangleAlert, XCircle } from 'lucide-react'
-import type { ImportErrorInfo, ImportWarning, ParsedInstagramExport } from '@/services/instagram/parserTypes'
+import type { ImportErrorCode, ImportErrorInfo, ImportWarning, ParsedInstagramExport } from '@/services/instagram/parserTypes'
 import type { StorageErrorInfo } from '@/services/storage/storageErrors'
 import { formatNumber } from '@/utils/format'
+import { EXPORT_GUIDE_URL, EXPORT_RETRY_HINT } from './ExportGuide'
+
+/**
+ * Errors caused by requesting the export with the wrong settings
+ * (wrong format, wrong categories, or too short a date range).
+ * These need a new export, not a retry of the same file.
+ */
+const WRONG_EXPORT_SETTINGS_ERRORS = new Set<ImportErrorCode>([
+  'HTML_EXPORT',
+  'NO_RELATIONSHIP_DATA',
+  'MISSING_FOLLOWERS',
+  'MISSING_FOLLOWING',
+])
 
 interface ImportSuccessViewProps {
   data: ParsedInstagramExport
@@ -83,6 +96,20 @@ export function ImportErrorView({ error }: { error: ImportErrorInfo }) {
       <div className="min-w-0">
         <p className="text-sm font-medium text-fg">Import failed</p>
         <p className="mt-0.5 text-sm text-fg-muted">{error.message}</p>
+        {WRONG_EXPORT_SETTINGS_ERRORS.has(error.code) && (
+          <p className="mt-2 text-sm text-fg-muted">
+            {EXPORT_RETRY_HINT} Request a new export from{' '}
+            <a
+              href={EXPORT_GUIDE_URL}
+              target="_blank"
+              rel="noopener noreferrer"
+              className="font-medium text-accent underline underline-offset-2 hover:text-accent-hover"
+            >
+              the Instagram export page
+            </a>
+            .
+          </p>
+        )}
         {error.file && <p className="mt-2 truncate font-mono text-xs text-fg-muted">File: {error.file}</p>}
       </div>
     </div>
