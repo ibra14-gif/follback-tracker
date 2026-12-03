@@ -1,11 +1,21 @@
-import { UserCheck } from 'lucide-react'
-
 export function Logo() {
   return (
     <div className="flex items-center gap-2.5">
-      <span className="flex size-8 items-center justify-center rounded-lg bg-gradient-to-br from-accent to-accent/60 shadow-lg shadow-accent/20">
-        <UserCheck className="size-4 text-on-accent" strokeWidth={2.5} aria-hidden="true" />
-      </span>
+      <svg className="size-8" viewBox="0 0 64 64" role="img" aria-label="FollowBack Tracker logo">
+        <defs>
+          <linearGradient id="fb-logo-grad" x1="0" y1="0" x2="1" y2="1">
+            <stop offset="0%" stopColor="#8b7cff" />
+            <stop offset="100%" stopColor="#47bfff" />
+          </linearGradient>
+        </defs>
+        <rect width="64" height="64" rx="14" fill="#0b0d12" />
+        <g fill="none" stroke="url(#fb-logo-grad)" strokeWidth="7" strokeLinecap="round" strokeLinejoin="round">
+          <path d="M20 14v36" />
+          <path d="M20 14h26" />
+          <path d="M20 30h18" />
+          <path d="M30 46l7 7 15-17" />
+        </g>
+      </svg>
       <span className="text-sm font-semibold tracking-tight text-fg">
         FollowBack <span className="text-fg-muted">Tracker</span>
       </span>
