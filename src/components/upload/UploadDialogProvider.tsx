@@ -1,4 +1,3 @@
-import { Lock } from 'lucide-react'
 import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from 'react'
 import { Button } from '@/components/ui/Button'
 import { Modal } from '@/components/ui/Modal'
@@ -13,16 +12,10 @@ import { createSnapshotFromImport } from '@/services/instagram/toSnapshot'
 import type { StorageErrorInfo } from '@/services/storage/storageErrors'
 import { formatNumber } from '@/utils/format'
 import { summarizeSnapshot } from '@/services/analysis/relationshipAnalysis'
+import { ExportGuide } from './ExportGuide'
 import { ImportProgressView } from './ImportProgressView'
 import { ImportErrorView, ImportSuccessView } from './ImportResultView'
 import { UploadDropzone } from './UploadDropzone'
-
-const EXPORT_STEPS = [
-  'Open Instagram → Settings → Accounts Center → Your information and permissions.',
-  'Choose “Download your information”, then “Some of your information”.',
-  'Select “Followers and following”, set the format to JSON, and request the download.',
-  'Upload the ZIP file Instagram sends you here.',
-] as const
 
 type UploadState =
   | { status: 'idle'; file: File | null; validationError: string | null }
@@ -155,23 +148,7 @@ export function UploadDialogProvider({ children }: { children: ReactNode }) {
               onFileSelected={handleFileSelected}
               onClear={resetDialog}
             />
-            <div>
-              <h3 className="text-xs font-semibold tracking-wide text-fg-muted uppercase">How to get your export</h3>
-              <ol className="mt-3 space-y-2.5">
-                {EXPORT_STEPS.map((step, index) => (
-                  <li key={step} className="flex gap-3 text-sm text-fg-muted">
-                    <span className="flex size-5 shrink-0 items-center justify-center rounded-full border border-line bg-canvas text-xs font-medium text-fg tabular-nums">
-                      {index + 1}
-                    </span>
-                    {step}
-                  </li>
-                ))}
-              </ol>
-            </div>
-            <div className="flex items-center gap-2 rounded-lg border border-line bg-canvas/40 px-3 py-2.5 text-xs text-fg-muted">
-              <Lock className="size-3.5 shrink-0 text-success" aria-hidden="true" />
-              No Instagram login, password, or cookies are ever required.
-            </div>
+            <ExportGuide />
           </div>
         )
     }
