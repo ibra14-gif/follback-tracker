@@ -99,10 +99,21 @@ The app uses a small hash router (`src/hooks/useHashRoute.ts`), e.g.
 
 ## Importing an Instagram export
 
-1. Instagram → Settings → Accounts Center → Your information and permissions →
-   Download your information.
-2. Choose "Some of your information" → **Followers and following**, format **JSON**.
-3. Upload the ZIP you receive with the **Upload ZIP** button.
+Request the export from Instagram, then upload the ZIP here:
+
+1. Open the Instagram export page: https://accountscenter.instagram.com/info_and_permissions/dyi/
+   (Accounts Center > Your information and permissions > Export your information),
+   then click **Create export**.
+2. Pick the Instagram profile, then choose **Export to device**.
+3. Choose **Some of your information** and select ONLY **Followers and following**.
+4. Set the date range to **All time** and the format to **JSON**, then click **Start export**.
+5. When Instagram emails you that it is ready, download the ZIP from **Available downloads**
+   (within 4 days) and upload it with the **Upload ZIP** button — do not unzip it first.
+
+The settings that matter: only **Followers and following**, date range **All time**,
+format **JSON**. HTML exports cannot be read, selecting every category makes a huge,
+slow export, and a short date range misses older followers. A followers-only export
+usually takes minutes to a few hours.
 
 The importer (`src/services/instagram/`) runs in a Web Worker, entirely in the browser:
 
