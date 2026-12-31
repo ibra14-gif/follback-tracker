@@ -24,11 +24,11 @@ export function UploadCta() {
           </span>
           <div>
             <h2 id="upload-cta-title" className="text-base font-semibold text-fg">
-              Analyze a new Instagram export
+              Import a new Instagram export
             </h2>
             <p className="mt-1 max-w-xl text-sm text-fg-muted">
-              Upload the ZIP file from Instagram’s “Download your information” tool to create a new snapshot and
-              track who followed or unfollowed you.
+              Import the ZIP file from Instagram’s export tool to create a new snapshot and track what changed over
+              time.
             </p>
             <ul className="mt-4 flex flex-wrap gap-x-5 gap-y-2">
               {GUARANTEES.map(({ icon: Icon, label }) => (

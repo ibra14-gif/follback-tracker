@@ -1,4 +1,4 @@
-import { useId, useMemo, useState, type ReactNode } from 'react'
+import { useId, useMemo, useState, type ReactNode, type Ref } from 'react'
 import { Avatar } from '@/components/ui/Avatar'
 import { Badge, type BadgeTone } from '@/components/ui/Badge'
 import { Card, CardHeader } from '@/components/ui/Card'
@@ -14,16 +14,29 @@ const COLLAPSED_COUNT = 6
 /** Accounts rendered per page once expanded; only one page is ever in the DOM. */
 export const CHANGE_LIST_PAGE_SIZE = 50
 
+export interface ChangeListActionContext {
+  /** All accounts matching the active search (across every page, not just rendered rows). */
+  filteredAccounts: AccountEntry[]
+  /** True when the list's internal search filter is actively narrowing the accounts. */
+  isFiltered: boolean
+  /** Total number of accounts in this category before filtering. */
+  totalCount: number
+}
+
 interface ChangeListProps {
   title: string
   description: string
   accounts: AccountEntry[]
   tone: BadgeTone
   emptyText: string
-  /** Extra header controls, e.g. an export button. */
-  action?: ReactNode
+  /** Extra header controls, e.g. an export button. Accepts a render function to receive filtered results. */
+  action?: ReactNode | ((context: ChangeListActionContext) => ReactNode)
   /** Show the in-list search when expanded (off when the page already filters the list). */
   searchable?: boolean
+  /** Increment to programmatically expand the list (for example, when jumped to from a summary card). */
+  expandSignal?: number
+  /** Ref attached to the list heading so keyboard focus can be moved here on jump. */
+  headingRef?: Ref<HTMLHeadingElement>
 }
 
 interface PagingState {
@@ -41,18 +54,29 @@ export function ChangeList({
   emptyText,
   action,
   searchable = true,
+  expandSignal,
+  headingRef,
 }: ChangeListProps) {
-  const [expanded, setExpanded] = useState(false)
+  const [expansion, setExpansion] = useState<{ expanded: boolean; signal: number | undefined }>({
+    expanded: false,
+    signal: expandSignal,
+  })
   const [query, setQuery] = useState('')
   const [paging, setPaging] = useState<PagingState>({ accounts, query, page: 1 })
 
+  // Derived expansion: when the parent increments expandSignal, treat the list as expanded
+  // without triggering a cascading render in an effect.
+  const expanded = (expandSignal !== undefined && expandSignal > 0 && expandSignal !== expansion.signal) || expansion.expanded
+
+  const term = normalizeQuery(query)
+  const isFiltered = expanded && term !== ''
+
   const filtered = useMemo(() => {
-    const term = normalizeQuery(query)
     if (!expanded || !term) return accounts
     return accounts.filter(
       (account) => account.username.includes(term) || account.displayUsername.toLowerCase().includes(term),
     )
-  }, [accounts, query, expanded])
+  }, [accounts, term, expanded])
 
   const totalPages = Math.max(1, Math.ceil(filtered.length / CHANGE_LIST_PAGE_SIZE))
   // Derived reset: a new account list (e.g. other snapshots selected) or a new search starts at page 1.
@@ -70,20 +94,31 @@ export function ChangeList({
   }
 
   function toggleExpanded() {
-    setExpanded((value) => !value)
+    setExpansion({ expanded: !expanded, signal: expandSignal })
     setQuery('')
     setPaging({ accounts, query: '', page: 1 })
   }
+
+  const headerAction =
+    typeof action === 'function'
+      ? action({ filteredAccounts: filtered, isFiltered, totalCount: accounts.length })
+      : action
+
+  const badgeLabel = isFiltered
+    ? `${formatNumber(filtered.length)} of ${formatNumber(accounts.length)}`
+    : formatNumber(accounts.length)
 
   return (
     <Card className="flex flex-col">
       <CardHeader
         title={title}
         description={description}
+        headingRef={headingRef}
+        headingTabIndex={headingRef ? -1 : undefined}
         action={
           <>
-            {action}
-            <Badge tone={tone}>{formatNumber(accounts.length)}</Badge>
+            {headerAction}
+            <Badge tone={tone}>{badgeLabel}</Badge>
           </>
         }
       />
@@ -135,7 +170,7 @@ export function ChangeList({
               onClick={toggleExpanded}
               aria-expanded={expanded}
               aria-controls={listId}
-              className="border-t border-line px-5 py-3 text-left text-xs font-medium text-accent hover:text-accent-hover"
+              className="border-t border-line px-5 py-3 text-left text-xs font-medium text-accent hover:text-accent-hover focus-visible:outline-2 focus-visible:outline-offset-[-2px] focus-visible:outline-accent"
             >
               {expanded ? 'Show less' : `Show all ${formatNumber(accounts.length)}`}
             </button>

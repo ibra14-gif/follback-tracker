@@ -22,9 +22,9 @@ export function RecentAnalysis({ snapshots }: RecentAnalysisProps) {
         action={
           <a
             href={buildHref('history')}
-            className="flex items-center gap-1 text-xs font-medium text-accent hover:text-accent-hover"
+            className="flex items-center gap-1 text-xs font-medium text-accent hover:text-accent-hover focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent"
           >
-            View all
+            View history
             <ArrowRight className="size-3.5" aria-hidden="true" />
           </a>
         }

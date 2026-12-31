@@ -5,6 +5,7 @@ import { cn } from '@/utils/cn'
 export interface SelectOption<T extends string> {
   value: T
   label: string
+  disabled?: boolean
 }
 
 interface SelectProps<T extends string> {
@@ -46,7 +47,7 @@ export function Select<T extends string>({
           )}
         >
           {options.map((option) => (
-            <option key={option.value} value={option.value} className="bg-card">
+            <option key={option.value} value={option.value} disabled={option.disabled} className="bg-card">
               {option.label}
             </option>
           ))}

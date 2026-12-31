@@ -6,7 +6,7 @@ const CONTENT: Record<RelationshipCategory, { icon: LucideIcon; title: string; d
   notFollowingBack: {
     icon: PartyPopper,
     title: 'Everyone follows you back',
-    description: 'Every account you follow also follows you. Nothing to clean up here.',
+    description: 'Every account you follow also follows you.',
   },
   mutual: {
     icon: HeartHandshake,

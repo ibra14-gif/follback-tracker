@@ -1,7 +1,11 @@
 import { createContext, useContext } from 'react'
 
+export interface UploadDialogOptions {
+  showGuide?: boolean
+}
+
 export interface UploadDialogContextValue {
-  openUploadDialog: () => void
+  openUploadDialog: (options?: UploadDialogOptions) => void
 }
 
 export const UploadDialogContext = createContext<UploadDialogContextValue | null>(null)

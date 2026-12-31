@@ -1,4 +1,5 @@
-import { Eye, FileArchive, FlaskConical, GitCompareArrows, Trash2 } from 'lucide-react'
+import { Eye, FileArchive, FlaskConical, GitCompareArrows, MoreVertical, Trash2 } from 'lucide-react'
+import { useEffect, useId, useRef, useState } from 'react'
 import { Badge } from '@/components/ui/Badge'
 import { buttonStyles } from '@/components/ui/button-styles'
 import { DeltaIndicator } from '@/components/ui/DeltaIndicator'
@@ -19,55 +20,133 @@ interface SnapshotTableProps {
   onDelete: (snapshot: SnapshotWithSummary) => void
 }
 
-function RowActions({ row, onDelete }: { row: SnapshotRow; onDelete: SnapshotTableProps['onDelete'] }) {
-  const { snapshot, previous, number } = row
+function OverflowDeleteMenu({ row, onDelete }: { row: SnapshotRow; onDelete: SnapshotTableProps['onDelete'] }) {
+  const [open, setOpen] = useState(false)
+  const containerRef = useRef<HTMLDivElement>(null)
+  const triggerRef = useRef<HTMLButtonElement>(null)
+  const menuId = useId()
+  const { snapshot, number } = row
   const when = formatDateTime(snapshot.createdAt)
+
+  useEffect(() => {
+    if (!open) return
+
+    function handlePointerDown(event: MouseEvent) {
+      if (!containerRef.current?.contains(event.target as Node)) setOpen(false)
+    }
+
+    function handleKeyDown(event: KeyboardEvent) {
+      if (event.key === 'Escape') {
+        event.stopPropagation()
+        setOpen(false)
+        triggerRef.current?.focus()
+      }
+    }
+
+    document.addEventListener('mousedown', handlePointerDown)
+    document.addEventListener('keydown', handleKeyDown)
+    return () => {
+      document.removeEventListener('mousedown', handlePointerDown)
+      document.removeEventListener('keydown', handleKeyDown)
+    }
+  }, [open])
+
   return (
-    <div className="flex shrink-0 justify-end gap-0.5">
-      <a
-        href={buildHref('history', { snapshot: snapshot.id })}
-        className={buttonStyles({ variant: 'ghost', size: 'icon' })}
-        aria-label={`View details of snapshot ${number} from ${when}`}
-        title="View details"
-      >
-        <Eye aria-hidden="true" />
-      </a>
-      {previous && (
-        <a
-          href={buildHref('compare', { base: previous.id, target: snapshot.id })}
-          className={buttonStyles({ variant: 'ghost', size: 'icon' })}
-          aria-label={`Compare snapshot ${number} from ${when} with the previous one`}
-          title="Compare with previous"
-        >
-          <GitCompareArrows aria-hidden="true" />
-        </a>
-      )}
+    <div ref={containerRef} className="relative">
       <button
+        ref={triggerRef}
         type="button"
-        onClick={() => onDelete(snapshot)}
-        className={buttonStyles({ variant: 'ghost', size: 'icon', className: 'hover:text-danger!' })}
-        aria-label={`Delete snapshot ${number} from ${when}`}
-        title="Delete snapshot"
+        onClick={() => setOpen((value) => !value)}
+        aria-label={`More actions for snapshot ${number} imported on ${when}`}
+        aria-haspopup="menu"
+        aria-expanded={open}
+        aria-controls={open ? menuId : undefined}
+        className={buttonStyles({ variant: 'ghost', size: 'icon', className: 'size-9' })}
       >
-        <Trash2 aria-hidden="true" />
+        <MoreVertical aria-hidden="true" />
       </button>
+      {open && (
+        <div
+          id={menuId}
+          role="menu"
+          className="absolute right-0 z-20 mt-1 min-w-40 rounded-lg border border-line bg-card p-1 shadow-xl shadow-black/50"
+        >
+          <button
+            type="button"
+            role="menuitem"
+            onClick={() => {
+              setOpen(false)
+              onDelete(snapshot)
+            }}
+            className="flex w-full items-center gap-2 rounded-md px-3 py-2 text-left text-sm font-medium text-danger transition-colors hover:bg-danger/10 focus-visible:outline-2 focus-visible:outline-offset-[-2px] focus-visible:outline-accent"
+          >
+            <Trash2 className="size-4 shrink-0" aria-hidden="true" />
+            Delete snapshot
+          </button>
+        </div>
+      )}
     </div>
   )
 }
 
-function SnapshotName({ row }: { row: SnapshotRow }) {
+function RowActions({
+  row,
+  onDelete,
+  compact = false,
+}: {
+  row: SnapshotRow
+  onDelete: SnapshotTableProps['onDelete']
+  compact?: boolean
+}) {
+  const { snapshot, previous, number } = row
+  const when = formatDateTime(snapshot.createdAt)
   return (
-    <div className="flex flex-wrap items-center gap-2">
-      <a href={buildHref('history', { snapshot: row.snapshot.id })} className="font-medium text-fg hover:text-accent">
-        Snapshot {row.number}
+    <div className="flex shrink-0 flex-wrap items-center justify-end gap-1.5">
+      <a
+        href={buildHref('history', { snapshot: snapshot.id })}
+        className={buttonStyles({ variant: 'secondary', size: 'sm', className: 'h-9' })}
+        aria-label={`View details of snapshot ${number} imported on ${when}`}
+      >
+        <Eye aria-hidden="true" />
+        <span>{compact ? 'Details' : 'View details'}</span>
       </a>
-      {row.isLatest && <Badge tone="accent">Latest</Badge>}
-      {row.snapshot.source === 'demo' && (
-        <Badge tone="warning">
-          <FlaskConical aria-hidden="true" />
-          Demo
-        </Badge>
+      {previous && (
+        <a
+          href={buildHref('compare', { base: previous.id, target: snapshot.id })}
+          className={buttonStyles({ variant: 'ghost', size: 'sm', className: 'h-9' })}
+          aria-label={`Compare snapshot ${number} imported on ${when} with the previous one`}
+        >
+          <GitCompareArrows aria-hidden="true" />
+          <span>Compare</span>
+        </a>
       )}
+      <OverflowDeleteMenu row={row} onDelete={onDelete} />
+    </div>
+  )
+}
+
+function SnapshotPrimaryHeading({ row }: { row: SnapshotRow }) {
+  const when = formatDateTime(row.snapshot.createdAt)
+  return (
+    <div className="min-w-0">
+      <div className="flex flex-wrap items-center gap-2">
+        <a
+          href={buildHref('history', { snapshot: row.snapshot.id })}
+          className="text-sm font-semibold text-fg hover:text-accent focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent"
+        >
+          {when}
+        </a>
+        {row.isLatest && <Badge tone="accent">Latest</Badge>}
+        {row.snapshot.source === 'demo' && (
+          <Badge tone="warning">
+            <FlaskConical aria-hidden="true" />
+            Demo
+          </Badge>
+        )}
+      </div>
+      <p className="mt-0.5 text-xs text-fg-muted">
+        Snapshot #{row.number} · Imported {formatRelativeTime(row.snapshot.createdAt)}
+      </p>
     </div>
   )
 }
@@ -81,8 +160,7 @@ export function SnapshotTable({ rows, onDelete }: SnapshotTableProps) {
           <caption className="sr-only">Saved snapshots</caption>
           <thead>
             <tr className="border-b border-line text-left text-xs text-fg-muted">
-              <th scope="col" className="px-5 py-3 font-medium">Snapshot</th>
-              <th scope="col" className="px-5 py-3 font-medium">Imported</th>
+              <th scope="col" className="px-5 py-3 font-medium">Imported on</th>
               <th scope="col" className="px-5 py-3 text-right font-medium">Followers</th>
               <th scope="col" className="px-5 py-3 text-right font-medium">Following</th>
               <th scope="col" className="px-5 py-3 text-right font-medium">Not following back</th>
@@ -98,15 +176,11 @@ export function SnapshotTable({ rows, onDelete }: SnapshotTableProps) {
                 <tr key={snapshot.id} className="transition-colors hover:bg-card-hover/50">
                   <td className="px-5 py-3.5">
                     <div className="flex items-center gap-3">
-                      <span className="flex size-8 shrink-0 items-center justify-center rounded-lg border border-line bg-canvas/50">
+                      <span className="flex size-9 shrink-0 items-center justify-center rounded-lg border border-line bg-canvas/50">
                         <FileArchive className="size-4 text-fg-muted" aria-hidden="true" />
                       </span>
-                      <SnapshotName row={row} />
+                      <SnapshotPrimaryHeading row={row} />
                     </div>
-                  </td>
-                  <td className="px-5 py-3.5 whitespace-nowrap">
-                    <p className="text-fg">{formatDateTime(snapshot.createdAt)}</p>
-                    <p className="text-xs text-fg-muted">{formatRelativeTime(snapshot.createdAt)}</p>
                   </td>
                   <td className="px-5 py-3.5 text-right">
                     <p className="text-fg tabular-nums">{formatNumber(snapshot.summary.followers)}</p>
@@ -136,15 +210,12 @@ export function SnapshotTable({ rows, onDelete }: SnapshotTableProps) {
         {rows.map((row) => {
           const { snapshot } = row
           return (
-            <li key={snapshot.id} className="p-4">
-              <div className="flex items-start justify-between gap-3">
-                <div className="min-w-0">
-                  <SnapshotName row={row} />
-                  <p className="mt-0.5 text-xs text-fg-muted">{formatDateTime(snapshot.createdAt)}</p>
-                </div>
-                <RowActions row={row} onDelete={onDelete} />
+            <li key={snapshot.id} className="space-y-3 p-4">
+              <div className="flex items-start justify-between gap-2">
+                <SnapshotPrimaryHeading row={row} />
+                <OverflowDeleteMenu row={row} onDelete={onDelete} />
               </div>
-              <dl className="mt-3 grid grid-cols-3 gap-2 text-xs">
+              <dl className="grid grid-cols-3 gap-2 text-xs">
                 {(
                   [
                     ['Followers', snapshot.summary.followers],
@@ -158,6 +229,24 @@ export function SnapshotTable({ rows, onDelete }: SnapshotTableProps) {
                   </div>
                 ))}
               </dl>
+              <div className="flex flex-wrap gap-2">
+                <a
+                  href={buildHref('history', { snapshot: snapshot.id })}
+                  className={buttonStyles({ variant: 'secondary', size: 'sm', className: 'h-9 flex-1' })}
+                >
+                  <Eye aria-hidden="true" />
+                  View details
+                </a>
+                {row.previous && (
+                  <a
+                    href={buildHref('compare', { base: row.previous.id, target: snapshot.id })}
+                    className={buttonStyles({ variant: 'ghost', size: 'sm', className: 'h-9 flex-1 border border-line' })}
+                  >
+                    <GitCompareArrows aria-hidden="true" />
+                    Compare
+                  </a>
+                )}
+              </div>
             </li>
           )
         })}

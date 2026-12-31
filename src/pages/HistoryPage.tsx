@@ -7,7 +7,7 @@ import { DemoBadge } from '@/components/layout/DemoBadge'
 import { PageHeader } from '@/components/layout/PageHeader'
 import { Button } from '@/components/ui/Button'
 import { buttonStyles } from '@/components/ui/button-styles'
-import { Card, CardHeader } from '@/components/ui/Card'
+import { Card } from '@/components/ui/Card'
 import { ConfirmDialog } from '@/components/ui/ConfirmDialog'
 import { EmptyState } from '@/components/ui/EmptyState'
 import { NoSnapshotsState } from '@/components/upload/NoSnapshotsState'
@@ -156,30 +156,36 @@ export function HistoryPage({ params }: HistoryPageProps) {
         {!isDemoData && <LocalStorageNotice />}
 
         {snapshots.length === 0 ? (
-          <NoSnapshotsState description="Each export you import is saved here as a snapshot, so you can track changes over time." />
+          <NoSnapshotsState
+            title="No snapshots yet"
+            description="Each export you import is saved here as a snapshot, so you can track changes over time."
+          />
         ) : (
           <Card>
-            <CardHeader
-              title={`${formatNumber(snapshots.length)} snapshot${snapshots.length === 1 ? '' : 's'}`}
-              description="Sorted by import date. Open a snapshot to see its accounts."
-              className="pb-4"
-              action={
-                <>
-                  <Button
-                    size="sm"
-                    onClick={() => setSortOrder(sortOrder === 'newest' ? 'oldest' : 'newest')}
-                    aria-label={`Sorted ${sortOrder} first. Switch to ${sortOrder === 'newest' ? 'oldest' : 'newest'} first`}
-                  >
-                    {sortOrder === 'newest' ? <ArrowDownWideNarrow aria-hidden="true" /> : <ArrowUpNarrowWide aria-hidden="true" />}
-                    {sortOrder === 'newest' ? 'Newest first' : 'Oldest first'}
-                  </Button>
-                  <Button size="sm" variant="danger" onClick={() => setConfirmClear(true)}>
-                    <Trash2 aria-hidden="true" />
-                    Clear all
-                  </Button>
-                </>
-              }
-            />
+            <div className="flex flex-col gap-3 p-4 sm:flex-row sm:items-center sm:justify-between sm:p-5">
+              <div className="min-w-0">
+                <h2 className="text-sm font-semibold text-fg">
+                  {formatNumber(snapshots.length)} snapshot{snapshots.length === 1 ? '' : 's'}
+                </h2>
+                <p className="mt-1 text-sm text-fg-muted">
+                  Sorted by import date. Select a snapshot to view its accounts.
+                </p>
+              </div>
+              <div className="flex flex-wrap items-center gap-2">
+                <Button
+                  size="sm"
+                  onClick={() => setSortOrder(sortOrder === 'newest' ? 'oldest' : 'newest')}
+                  aria-label={`Sorted ${sortOrder} first. Switch to ${sortOrder === 'newest' ? 'oldest' : 'newest'} first`}
+                >
+                  {sortOrder === 'newest' ? <ArrowDownWideNarrow aria-hidden="true" /> : <ArrowUpNarrowWide aria-hidden="true" />}
+                  {sortOrder === 'newest' ? 'Newest first' : 'Oldest first'}
+                </Button>
+                <Button size="sm" variant="danger" onClick={() => setConfirmClear(true)}>
+                  <Trash2 aria-hidden="true" />
+                  Clear all
+                </Button>
+              </div>
+            </div>
             <div className="border-t border-line">
               <SnapshotTable rows={rows} onDelete={setPendingDelete} />
             </div>

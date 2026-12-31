@@ -3,9 +3,9 @@ import type { ImportProgress, ImportStage } from '@/services/instagram/parserTyp
 import { formatFileSize } from '@/utils/format'
 
 const STAGE_LABELS: Record<ImportStage, string> = {
-  reading: 'Reading file',
-  unzipping: 'Opening ZIP archive',
-  parsing: 'Extracting followers and following',
+  reading: 'Analyzing… Reading file',
+  unzipping: 'Analyzing… Opening ZIP archive',
+  parsing: 'Analyzing… Extracting followers and following',
   done: 'Saving snapshot',
 }
 

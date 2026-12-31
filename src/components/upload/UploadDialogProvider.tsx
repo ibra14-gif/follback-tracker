@@ -3,7 +3,7 @@ import { Button } from '@/components/ui/Button'
 import { Modal } from '@/components/ui/Modal'
 import { useSnapshots } from '@/context/snapshots-context'
 import { useToast } from '@/context/toast-context'
-import { UploadDialogContext } from '@/context/upload-dialog-context'
+import { UploadDialogContext, type UploadDialogOptions } from '@/context/upload-dialog-context'
 import { navigate } from '@/hooks/useHashRoute'
 import { startImport, type ImportTask } from '@/services/instagram/importClient'
 import { validateExportFile } from '@/services/instagram/fileValidation'
@@ -12,7 +12,7 @@ import { createSnapshotFromImport } from '@/services/instagram/toSnapshot'
 import type { StorageErrorInfo } from '@/services/storage/storageErrors'
 import { formatNumber } from '@/utils/format'
 import { summarizeSnapshot } from '@/services/analysis/relationshipAnalysis'
-import { ExportGuide } from './ExportGuide'
+import { CollapsibleExportGuide } from './ExportGuide'
 import { ImportProgressView } from './ImportProgressView'
 import { ImportErrorView, ImportSuccessView } from './ImportResultView'
 import { UploadDropzone } from './UploadDropzone'
@@ -39,6 +39,8 @@ export function UploadDialogProvider({ children }: { children: ReactNode }) {
   const showToast = useToast()
   const { addSnapshot, isDemoData } = useSnapshots()
   const [open, setOpen] = useState(false)
+  const [guideOpen, setGuideOpen] = useState(false)
+  const [highlightedSteps, setHighlightedSteps] = useState<readonly number[]>([])
   const [state, setState] = useState<UploadState>(INITIAL_STATE)
   const taskRef = useRef<ImportTask | null>(null)
   /**
@@ -48,7 +50,11 @@ export function UploadDialogProvider({ children }: { children: ReactNode }) {
    */
   const sessionRef = useRef(0)
 
-  const openUploadDialog = useCallback(() => setOpen(true), [])
+  const openUploadDialog = useCallback((options?: UploadDialogOptions) => {
+    setGuideOpen(Boolean(options?.showGuide))
+    setHighlightedSteps([])
+    setOpen(true)
+  }, [])
   const contextValue = useMemo(() => ({ openUploadDialog }), [openUploadDialog])
 
   // Stop any running import if the provider unmounts.
@@ -59,10 +65,12 @@ export function UploadDialogProvider({ children }: { children: ReactNode }) {
     taskRef.current = null
   }
 
-  function resetDialog() {
+  function resetDialog(options?: { showGuide?: boolean; steps?: readonly number[] }) {
     cancelImport()
     sessionRef.current++
     setState(INITIAL_STATE)
+    setGuideOpen(Boolean(options?.showGuide))
+    setHighlightedSteps(options?.steps ?? [])
   }
 
   function close() {
@@ -73,6 +81,10 @@ export function UploadDialogProvider({ children }: { children: ReactNode }) {
   function handleFileSelected(file: File) {
     const invalid = validateExportFile(file)
     setState({ status: 'idle', file: invalid ? null : file, validationError: invalid?.message ?? null })
+    if (!invalid) {
+      setGuideOpen(false)
+      setHighlightedSteps([])
+    }
   }
 
   async function runImport(file: File) {
@@ -138,17 +150,26 @@ export function UploadDialogProvider({ children }: { children: ReactNode }) {
           />
         )
       case 'error':
-        return <ImportErrorView error={state.error} />
+        return (
+          <ImportErrorView
+            error={state.error}
+            onOpenGuide={(steps) => resetDialog({ showGuide: true, steps })}
+          />
+        )
       case 'idle':
         return (
-          <div className="space-y-5">
+          <div className="space-y-4">
             <UploadDropzone
               selectedFile={state.file}
               error={state.validationError}
               onFileSelected={handleFileSelected}
-              onClear={resetDialog}
+              onClear={() => resetDialog()}
             />
-            <ExportGuide />
+            <CollapsibleExportGuide
+              open={guideOpen}
+              onToggle={() => setGuideOpen((value) => !value)}
+              highlightedSteps={highlightedSteps}
+            />
           </div>
         )
     }
@@ -181,7 +202,7 @@ export function UploadDialogProvider({ children }: { children: ReactNode }) {
       case 'error':
         return (
           <>
-            <Button onClick={resetDialog}>Choose another file</Button>
+            <Button onClick={() => resetDialog()}>Choose another file</Button>
             {RETRYABLE_ERRORS.has(state.error.code) && (
               <Button variant="primary" onClick={() => void runImport(state.file)}>
                 Try again
@@ -210,7 +231,7 @@ export function UploadDialogProvider({ children }: { children: ReactNode }) {
         open={open}
         onClose={close}
         size="lg"
-        title="Upload Instagram data export"
+        title="Import Instagram data export"
         description="Your ZIP file is processed entirely in this browser. It is never uploaded to a server."
         footer={renderFooter()}
       >

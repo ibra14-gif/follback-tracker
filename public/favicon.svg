@@ -1,7 +1,7 @@
 <svg xmlns="http://www.w3.org/2000/svg" width="64" height="64" viewBox="0 0 64 64">
   <title>FollowBack Tracker</title>
   <defs>
-    <linearGradient id="fb-logo-grad" x1="0" y1="0" x2="1" y2="1">
+    <linearGradient id="fb-logo-grad" gradientUnits="userSpaceOnUse" x1="16" y1="12" x2="54" y2="54">
       <stop offset="0%" stop-color="#8b7cff" />
       <stop offset="100%" stop-color="#47bfff" />
     </linearGradient>

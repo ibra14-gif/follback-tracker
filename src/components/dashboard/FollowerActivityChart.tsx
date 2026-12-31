@@ -63,12 +63,17 @@ export function FollowerActivityChart({ snapshots }: FollowerActivityChartProps)
     [snapshots],
   )
   const lastIndex = points.length - 1
+  const useTimeScale = points.length >= 2 && points[0]!.createdAt !== points[lastIndex]!.createdAt
 
   return (
     <Card className="flex h-full flex-col">
       <CardHeader
         title="Follower activity"
-        description={`Followers and following across ${points.length} ${points.length === 1 ? 'snapshot' : 'snapshots'}`}
+        description={
+          points.length === 1
+            ? '1 snapshot imported so far'
+            : `Spaced by import date across ${points.length} snapshots`
+        }
         action={
           <div className="flex rounded-lg border border-line bg-canvas/50 p-0.5" role="group" aria-label="Display as">
             {(
@@ -106,14 +111,30 @@ export function FollowerActivityChart({ snapshots }: FollowerActivityChartProps)
             <ResponsiveContainer width="100%" height={CHART_HEIGHT}>
               <LineChart data={points} margin={{ top: 20, right: 16, bottom: 0, left: -8 }}>
                 <CartesianGrid vertical={false} stroke="var(--color-line)" strokeOpacity={0.6} />
-                <XAxis
-                  dataKey="label"
-                  tick={AXIS_TICK}
-                  tickLine={false}
-                  axisLine={{ stroke: 'var(--color-line)' }}
-                  tickMargin={10}
-                  padding={{ left: 12, right: 12 }}
-                />
+                {useTimeScale ? (
+                  <XAxis
+                    type="number"
+                    scale="time"
+                    dataKey="createdAt"
+                    domain={['dataMin', 'dataMax']}
+                    tick={AXIS_TICK}
+                    tickLine={false}
+                    axisLine={{ stroke: 'var(--color-line)' }}
+                    tickMargin={10}
+                    minTickGap={36}
+                    padding={{ left: 16, right: 16 }}
+                    tickFormatter={(value: number) => formatShortDate(Number(value))}
+                  />
+                ) : (
+                  <XAxis
+                    dataKey="label"
+                    tick={AXIS_TICK}
+                    tickLine={false}
+                    axisLine={{ stroke: 'var(--color-line)' }}
+                    tickMargin={10}
+                    padding={{ left: 12, right: 12 }}
+                  />
+                )}
                 <YAxis
                   domain={niceDomain(points)}
                   tick={AXIS_TICK}
@@ -183,7 +204,7 @@ export function FollowerActivityChart({ snapshots }: FollowerActivityChartProps)
             <caption className="sr-only">Followers and following per snapshot</caption>
             <thead>
               <tr className="border-b border-line text-left text-xs text-fg-muted">
-                <th scope="col" className="pb-2 font-medium">Snapshot</th>
+                <th scope="col" className="pb-2 font-medium">Imported on</th>
                 <th scope="col" className="pb-2 text-right font-medium">Followers</th>
                 <th scope="col" className="pb-2 text-right font-medium">Following</th>
                 <th scope="col" className="pb-2 text-right font-medium">Follower change</th>

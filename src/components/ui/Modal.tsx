@@ -81,12 +81,12 @@ export function Modal({ open, onClose, title, description, children, footer, siz
         aria-describedby={description ? descriptionId : undefined}
         tabIndex={-1}
         className={cn(
-          'relative max-h-[90vh] w-full animate-slide-up overflow-y-auto rounded-xl border border-line bg-card shadow-2xl shadow-black/50 focus:outline-none',
+          'relative flex max-h-[90dvh] w-full animate-slide-up flex-col overflow-hidden rounded-xl border border-line bg-card shadow-2xl shadow-black/50 focus:outline-none sm:max-h-[90vh]',
           size === 'sm' ? 'max-w-md' : 'max-w-2xl',
         )}
       >
-        <div className="flex items-start justify-between gap-4 p-5 pb-0">
-          <div>
+        <div className={cn('flex shrink-0 items-start justify-between gap-4 p-5', Boolean(children) && 'border-b border-line/60 pb-4')}>
+          <div className="min-w-0">
             <h2 id={titleId} className="text-base font-semibold text-fg">
               {title}
             </h2>
@@ -101,14 +101,14 @@ export function Modal({ open, onClose, title, description, children, footer, siz
             onClick={onClose}
             aria-label="Close dialog"
             data-modal-close="true"
-            className="-mt-1 -mr-1 flex size-8 shrink-0 items-center justify-center rounded-lg text-fg-muted hover:bg-card-hover hover:text-fg"
+            className="-mt-1 -mr-1 flex size-8 shrink-0 items-center justify-center rounded-lg text-fg-muted hover:bg-card-hover hover:text-fg focus-visible:outline-2 focus-visible:outline-accent"
           >
             <X className="size-4" aria-hidden="true" />
           </button>
         </div>
-        {children && <div className="p-5">{children}</div>}
+        {children && <div className="min-h-0 flex-1 overflow-y-auto p-5">{children}</div>}
         {footer && (
-          <div className="flex flex-col-reverse gap-2 border-t border-line px-5 py-4 sm:flex-row sm:justify-end">
+          <div className="flex shrink-0 flex-col-reverse gap-2 border-t border-line bg-card px-5 py-4 sm:flex-row sm:justify-end">
             {footer}
           </div>
         )}

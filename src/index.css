@@ -68,6 +68,8 @@
 @layer base {
   :root {
     color-scheme: dark;
+    --mobile-nav-height: 3.75rem;
+    --safe-bottom: env(safe-area-inset-bottom, 0px);
   }
 
   html,

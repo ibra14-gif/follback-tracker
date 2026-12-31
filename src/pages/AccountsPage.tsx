@@ -1,4 +1,4 @@
-import { useMemo, useState } from 'react'
+import { useMemo } from 'react'
 import { AccountFilters } from '@/components/accounts/AccountFilters'
 import { AccountList } from '@/components/accounts/AccountList'
 import { CategoryEmptyState } from '@/components/accounts/CategoryEmptyState'
@@ -8,21 +8,14 @@ import { PageHeader } from '@/components/layout/PageHeader'
 import { Card } from '@/components/ui/Card'
 import { Tabs, type TabItem } from '@/components/ui/Tabs'
 import { NoSnapshotsState } from '@/components/upload/NoSnapshotsState'
+import { ACCOUNTS_PAGE_SIZE, useAccountsView } from '@/context/accounts-view-context'
 import { useSnapshots } from '@/context/snapshots-context'
 import { navigate } from '@/hooks/useHashRoute'
 import type { RelationshipCategory } from '@/types'
 import { analyzeRelationships, RELATIONSHIP_CATEGORIES } from '@/services/analysis/relationshipAnalysis'
 import { buildExportFilename } from '@/services/export/exportLists'
-import {
-  DEFAULT_DIRECTION,
-  filterAccounts,
-  type AccountPeriod,
-  type SortDirection,
-  type SortField,
-} from '@/utils/accountFilters'
+import { DEFAULT_DIRECTION, filterAccounts, type SortField } from '@/utils/accountFilters'
 import { formatDate, formatNumber } from '@/utils/format'
-
-const PAGE_SIZE = 25
 
 const CATEGORY_META: Record<RelationshipCategory, { label: string; description: string; timestampLabel: string }> = {
   notFollowingBack: {
@@ -37,7 +30,7 @@ const CATEGORY_META: Record<RelationshipCategory, { label: string; description: 
   },
   followersOnly: {
     label: 'Followers only',
-    description: 'Accounts that follow you, but you don’t follow back.',
+    description: 'People who follow you, but you don’t follow back.',
     timestampLabel: 'Followed you',
   },
 }
@@ -52,17 +45,12 @@ interface AccountsPageProps {
 
 export function AccountsPage({ params }: AccountsPageProps) {
   const { latest } = useSnapshots()
+  const { getLastTab, setLastTab, getTabState, updateTabState, resetTabState } = useAccountsView()
   const tabParam = params.get('tab')
-  const tab: RelationshipCategory = isCategory(tabParam) ? tabParam : 'notFollowingBack'
+  const snapshotId = latest?.id ?? null
+  const tab: RelationshipCategory = isCategory(tabParam) ? tabParam : getLastTab(snapshotId)
 
-  const [query, setQuery] = useState('')
-  const [sortField, setSortField] = useState<SortField>('username')
-  const [sortDirection, setSortDirection] = useState<SortDirection>(DEFAULT_DIRECTION.username)
-  const [period, setPeriod] = useState<AccountPeriod>('all')
-  // Paging resets whenever the visible list definition changes.
-  const listKey = `${latest?.id}|${tab}|${query}|${sortField}|${sortDirection}|${period}`
-  const [paging, setPaging] = useState({ key: listKey, count: PAGE_SIZE })
-  const visibleCount = paging.key === listKey ? paging.count : PAGE_SIZE
+  const { query, sortField, sortDirection, period, visibleCount } = getTabState(snapshotId, tab)
 
   const analysis = useMemo(() => (latest ? analyzeRelationships(latest) : null), [latest])
   const filtered = useMemo(
@@ -90,19 +78,20 @@ export function AccountsPage({ params }: AccountsPageProps) {
   const meta = CATEGORY_META[tab]
   const total = analysis[tab].length
 
+  const isNarrowed = query.trim() !== '' || period !== 'all'
   const isFiltered =
     query !== '' || sortField !== 'username' || sortDirection !== DEFAULT_DIRECTION.username || period !== 'all'
 
   function resetFilters() {
-    setQuery('')
-    setSortField('username')
-    setSortDirection(DEFAULT_DIRECTION.username)
-    setPeriod('all')
+    resetTabState(snapshotId, tab)
   }
 
   function changeSortField(field: SortField) {
-    setSortField(field)
-    setSortDirection(DEFAULT_DIRECTION[field])
+    updateTabState(snapshotId, tab, {
+      sortField: field,
+      sortDirection: DEFAULT_DIRECTION[field],
+      visibleCount: ACCOUNTS_PAGE_SIZE,
+    })
   }
 
   return (
@@ -111,17 +100,20 @@ export function AccountsPage({ params }: AccountsPageProps) {
         title="Accounts"
         description={
           <span className="flex flex-wrap items-center gap-2">
-            From snapshot of {formatDate(latest.createdAt)}
+            Imported on {formatDate(latest.createdAt)}
             <DemoBadge />
           </span>
         }
       />
 
-      <div className="space-y-4">
+      <div className="space-y-3 sm:space-y-4">
         <Tabs
           items={tabs}
           value={tab}
-          onChange={(id) => navigate('accounts', { tab: id })}
+          onChange={(id) => {
+            setLastTab(snapshotId, id)
+            navigate('accounts', { tab: id })
+          }}
           label="Relationship type"
           idPrefix="accounts"
         />
@@ -131,45 +123,50 @@ export function AccountsPage({ params }: AccountsPageProps) {
             <CategoryEmptyState category={tab} />
           ) : (
             <>
-              <div className="space-y-4 border-b border-line p-4 sm:p-5">
-                <div className="flex flex-wrap items-center justify-between gap-3">
-                  <p className="text-sm text-fg-muted">{meta.description}</p>
-                  {/* Exports exactly the rows matching the current search and period, in the current order. */}
-                  <ExportCsvButton
-                    accounts={filtered}
-                    kind={tab}
-                    filename={buildExportFilename({
-                      kind: tab,
-                      snapshotDate: latest.createdAt,
-                      filtered: query.trim() !== '' || period !== 'all',
-                    })}
-                  />
-                </div>
+              <div className="space-y-3 border-b border-line p-4 sm:p-5">
                 <AccountFilters
                   query={query}
                   sortField={sortField}
                   sortDirection={sortDirection}
                   period={period}
                   isFiltered={isFiltered}
-                  onQueryChange={setQuery}
+                  onQueryChange={(next) => updateTabState(snapshotId, tab, { query: next, visibleCount: ACCOUNTS_PAGE_SIZE })}
                   onSortFieldChange={changeSortField}
-                  onSortDirectionChange={setSortDirection}
-                  onPeriodChange={setPeriod}
+                  onSortDirectionChange={(next) =>
+                    updateTabState(snapshotId, tab, { sortDirection: next, visibleCount: ACCOUNTS_PAGE_SIZE })
+                  }
+                  onPeriodChange={(next) => updateTabState(snapshotId, tab, { period: next, visibleCount: ACCOUNTS_PAGE_SIZE })}
                   onReset={resetFilters}
                 />
+                <div className="flex flex-wrap items-center justify-between gap-2">
+                  <p className="text-xs text-fg-muted sm:text-sm" aria-live="polite">
+                    <span className="hidden sm:inline">{meta.description} </span>
+                    {filtered.length > 0 && (
+                      <span>
+                        Showing {formatNumber(Math.min(visibleCount, filtered.length))} of {formatNumber(filtered.length)}
+                        {filtered.length !== total && ` (filtered from ${formatNumber(total)})`} accounts
+                      </span>
+                    )}
+                  </p>
+                  {/* Exports exactly the rows matching the current search and period, in the current order. */}
+                  <ExportCsvButton
+                    accounts={filtered}
+                    kind={tab}
+                    filtered={isNarrowed}
+                    filename={buildExportFilename({
+                      kind: tab,
+                      snapshotDate: latest.createdAt,
+                      filtered: isNarrowed,
+                    })}
+                  />
+                </div>
               </div>
-              {filtered.length > 0 && (
-                <p className="px-4 pt-3 text-xs text-fg-muted sm:px-5" aria-live="polite">
-                  Showing {formatNumber(Math.min(visibleCount, filtered.length))} of {formatNumber(filtered.length)}
-                  {filtered.length !== total && ` (filtered from ${formatNumber(total)})`} accounts
-                </p>
-              )}
               <AccountList
                 accounts={filtered}
                 query={query}
                 visibleCount={visibleCount}
                 timestampLabel={meta.timestampLabel}
-                onShowMore={() => setPaging({ key: listKey, count: visibleCount + PAGE_SIZE })}
+                onShowMore={() => updateTabState(snapshotId, tab, { visibleCount: visibleCount + ACCOUNTS_PAGE_SIZE })}
                 onClearFilters={resetFilters}
               />
             </>

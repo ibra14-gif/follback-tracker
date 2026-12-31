@@ -8,10 +8,10 @@ interface UploadButtonProps {
   label?: string
 }
 
-export function UploadButton({ variant = 'primary', label = 'Upload ZIP' }: UploadButtonProps) {
+export function UploadButton({ variant = 'primary', label = 'Import ZIP' }: UploadButtonProps) {
   const { openUploadDialog } = useUploadDialog()
   return (
-    <Button variant={variant} onClick={openUploadDialog}>
+    <Button variant={variant} onClick={() => openUploadDialog()}>
       <Upload aria-hidden="true" />
       {label}
     </Button>

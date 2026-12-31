@@ -57,8 +57,8 @@ const card = (title: string) => screen.getByRole('heading', { level: 2, name: ti
 describe('Compare page', () => {
   it('compares the previous and latest snapshots by default', () => {
     renderAt('#/compare')
-    expect(screen.getByLabelText('Older snapshot')).toHaveValue(previous.id)
-    expect(screen.getByLabelText('Newer snapshot')).toHaveValue(latest.id)
+    expect(screen.getByLabelText('From')).toHaveValue(previous.id)
+    expect(screen.getByLabelText('To')).toHaveValue(latest.id)
 
     const range = screen.getByRole('region', { name: 'Date range' })
     expect(range).toHaveTextContent(/\d+ days · Followers/)
@@ -69,10 +69,8 @@ describe('Compare page', () => {
     expect(value('Lost followers')).toHaveTextContent(formatSignedNumber(-expected.lostFollowers.length))
     expect(value('New following')).toHaveTextContent(formatSignedNumber(expected.newFollowing.length))
     expect(value('Unfollowed')).toHaveTextContent(formatSignedNumber(-expected.unfollowed.length))
-    expect(value('Newly not following back')).toHaveTextContent(formatSignedNumber(expected.newlyNotFollowingBack.length))
-    expect(value('No longer not following back')).toHaveTextContent(
-      formatSignedNumber(expected.noLongerNotFollowingBack.length),
-    )
+    expect(value('No longer mutual')).toHaveTextContent(formatSignedNumber(expected.newlyNotFollowingBack.length))
+    expect(value('Now mutual')).toHaveTextContent(formatSignedNumber(expected.noLongerNotFollowingBack.length))
   })
 
   it('explains that changes are observed differences, not proof', () => {
@@ -82,26 +80,71 @@ describe('Compare page', () => {
     )
   })
 
-  it('searches across all comparison lists', async () => {
+  it('counts unique accounts accurately when searching across overlapping categories (P1.2 regression)', async () => {
+    const user = userEvent.setup()
+    renderAt('#/compare')
+    const overlapping = expected.lostFollowers.find((account) =>
+      expected.newlyNotFollowingBack.some((item) => item.username === account.username),
+    )!
+    expect(overlapping).toBeDefined()
+
+    const search = screen.getByRole('searchbox', { name: 'Search comparison results' })
+    await user.type(search, overlapping.displayUsername)
+
+    expect(screen.getByText('1 account in 2 categories')).toBeInTheDocument()
+    // P2.5 #05: Matching categories render FIRST and empty categories collapse behind a toggle.
+    expect(screen.getByRole('heading', { level: 2, name: 'Matching categories' })).toBeInTheDocument()
+    expect(screen.queryByRole('heading', { level: 2, name: 'New followers' })).not.toBeInTheDocument()
+    expect(screen.getByRole('button', { name: 'Show 4 categories with no matches' })).toBeInTheDocument()
+    expect(within(card('Lost followers')).getByRole('link', { name: `@${overlapping.displayUsername}` })).toBeInTheDocument()
+    expect(within(card('No longer mutual')).getByRole('link', { name: `@${overlapping.displayUsername}` })).toBeInTheDocument()
+
+    // Clearing the search restores the initial 3-section view.
+    await user.clear(search)
+    expect(screen.queryByText(/in \d+ categor/)).not.toBeInTheDocument()
+    expect(screen.getByRole('heading', { level: 2, name: 'Follower changes' })).toBeInTheDocument()
+  })
+
+  it('searches across all comparison lists, shows single empty state, and expands empty target on summary click', async () => {
     const user = userEvent.setup()
     renderAt('#/compare')
     const target = expected.newFollowers[0]!.displayUsername
 
     await user.type(screen.getByRole('searchbox', { name: 'Search comparison results' }), target.toUpperCase())
     expect(within(card('New followers')).getByRole('link', { name: `@${target}` })).toBeInTheDocument()
-    expect(screen.getByText(/matching accounts? across all lists/)).toBeInTheDocument()
+    expect(screen.getByText(/1 account in \d+ categor/)).toBeInTheDocument()
 
+    // Activating a summary card for a hidden empty category expands it and focuses its heading.
+    const summary = screen.getByRole('list', { name: 'Comparison summary' })
+    await user.click(within(summary).getByRole('link', { name: /Lost followers/ }))
+    await waitFor(() => expect(document.activeElement).toBe(screen.getByRole('heading', { level: 2, name: 'Lost followers' })))
+
+    // Zero matches -> single empty message with Clear search action.
     await user.clear(screen.getByRole('searchbox', { name: 'Search comparison results' }))
     await user.type(screen.getByRole('searchbox', { name: 'Search comparison results' }), 'zz_nobody')
-    expect(within(card('Lost followers')).getByText('No accounts match “zz_nobody”.')).toBeInTheDocument()
-    // Empty results cannot be exported.
-    expect(screen.getByRole('button', { name: 'Export New followers as CSV' })).toBeDisabled()
+    expect(screen.getByText('0 matching accounts')).toBeInTheDocument()
+    expect(screen.getByText('No matching accounts')).toBeInTheDocument()
+    expect(screen.queryByRole('heading', { level: 2, name: 'Lost followers' })).not.toBeInTheDocument()
+    const emptyCard = screen.getByText('No matching accounts').closest('.rounded-xl') as HTMLElement
+    await user.click(within(emptyCard).getByRole('button', { name: 'Clear search' }))
+    expect(screen.getByRole('searchbox', { name: 'Search comparison results' })).toHaveValue('')
+    expect(screen.getByRole('heading', { level: 2, name: 'Follower changes' })).toBeInTheDocument()
+  })
+
+  it('expands the target list and moves keyboard focus to its heading when activating a summary card', async () => {
+    const user = userEvent.setup()
+    renderAt('#/compare')
+    const summary = screen.getByRole('list', { name: 'Comparison summary' })
+    await user.click(within(summary).getByRole('link', { name: /New followers/ }))
+
+    const heading = screen.getByRole('heading', { level: 2, name: 'New followers' })
+    expect(document.activeElement).toBe(heading)
   })
 
   it('exports a comparison list as CSV with a descriptive filename', async () => {
     const user = userEvent.setup()
     renderAt('#/compare')
-    await user.click(screen.getByRole('button', { name: 'Export Lost followers as CSV' }))
+    await user.click(screen.getByRole('button', { name: /Export \d+ Lost followers .* as CSV/ }))
     await waitFor(() => expect(downloads).toHaveLength(1))
 
     const [download] = downloads
@@ -114,10 +157,8 @@ describe('Compare page', () => {
     expect(await screen.findByText('CSV exported')).toBeInTheDocument()
   })
 
-  it('shows a message instead of results when the same snapshot is selected twice', async () => {
-    const user = userEvent.setup()
-    renderAt('#/compare')
-    await user.selectOptions(screen.getByLabelText('Older snapshot'), latest.id)
+  it('prevents selecting the same snapshot in the dropdowns and shows fallback message on duplicate route params', () => {
+    renderAt(`#/compare?base=${latest.id}&target=${latest.id}`)
     expect(screen.getByText('Select two different snapshots')).toBeInTheDocument()
   })
 })
@@ -128,7 +169,7 @@ describe('Accounts CSV export', () => {
   it('exports the current category', async () => {
     const user = userEvent.setup()
     renderAt('#/accounts?tab=mutual')
-    await user.click(screen.getByRole('button', { name: 'Export Mutual followers as CSV' }))
+    await user.click(screen.getByRole('button', { name: /Export \d+ Mutual followers .* as CSV/ }))
     await waitFor(() => expect(downloads).toHaveLength(1))
 
     expect(downloads[0]!.filename).toBe(`followback-mutual-followers-${toIsoDate(latest.createdAt)}.csv`)
@@ -142,7 +183,7 @@ describe('Accounts CSV export', () => {
     renderAt('#/accounts?tab=notFollowingBack')
     const target = analysis.notFollowingBack[0]!.displayUsername
     await user.type(screen.getByRole('searchbox', { name: /search accounts/i }), target)
-    await user.click(screen.getByRole('button', { name: 'Export Not following back as CSV' }))
+    await user.click(screen.getByRole('button', { name: /Export \d+ filtered Not following back .* as CSV/ }))
     await waitFor(() => expect(downloads).toHaveLength(1))
 
     expect(downloads[0]!.filename).toBe(`followback-not-following-back-${toIsoDate(latest.createdAt)}-filtered.csv`)
@@ -155,7 +196,7 @@ describe('Accounts CSV export', () => {
     renderAt(`#/history?snapshot=${previous.id}`)
     await act(() => new Promise((resolve) => setTimeout(resolve, 0)))
     for (const label of ['Not following back', 'Mutual followers', 'Followers only']) {
-      await user.click(screen.getByRole('button', { name: `Export ${label} as CSV` }))
+      await user.click(screen.getByRole('button', { name: new RegExp(`Export \\d+ ${label} .* as CSV`) }))
     }
     await waitFor(() => expect(downloads).toHaveLength(3))
     expect(downloads.map((d) => d.filename)).toEqual([
@@ -163,5 +204,55 @@ describe('Accounts CSV export', () => {
       `followback-mutual-followers-${toIsoDate(previous.createdAt)}.csv`,
       `followback-followers-only-${toIsoDate(previous.createdAt)}.csv`,
     ])
+  })
+
+  it('exports only filtered rows from History SnapshotDetails when >50 category is searched (P1.3 regression)', async () => {
+    const user = userEvent.setup()
+    const prevAnalysis = analyzeRelationships(previous)
+    expect(prevAnalysis.mutual.length).toBeGreaterThan(50)
+
+    const target = prevAnalysis.mutual[0]!.displayUsername
+    renderAt(`#/history?snapshot=${previous.id}`)
+    await act(() => new Promise((resolve) => setTimeout(resolve, 0)))
+
+    const mutualCard = card('Mutual followers')
+    await user.click(within(mutualCard).getByRole('button', { name: /^Show all / }))
+    const search = within(mutualCard).getByRole('searchbox', { name: 'Search Mutual followers' })
+
+    // 1. Unique match -> CSV contains header + only that matching row.
+    await user.type(search, target)
+    await user.click(within(mutualCard).getByRole('button', { name: /Export 1 filtered Mutual followers result as CSV/ }))
+    await waitFor(() => expect(downloads).toHaveLength(1))
+    expect(downloads[0]!.filename).toBe(`followback-mutual-followers-${toIsoDate(previous.createdAt)}-filtered.csv`)
+    const singleRows = (await csvText(downloads[0]!)).trimEnd().split('\r\n')
+    expect(singleRows).toHaveLength(2)
+    expect(singleRows[1]).toContain(target)
+
+    // 2. Multi-page match -> CSV exports every matching row across pages without duplicates.
+    await user.clear(search)
+    await user.type(search, '_')
+    const expectedMatches = prevAnalysis.mutual.filter(
+      (a) => a.username.includes('_') || a.displayUsername.toLowerCase().includes('_'),
+    )
+    expect(expectedMatches.length).toBeGreaterThan(50)
+    await user.click(
+      within(mutualCard).getByRole('button', { name: new RegExp(`Export ${expectedMatches.length} filtered Mutual followers results as CSV`) }),
+    )
+    await waitFor(() => expect(downloads).toHaveLength(2))
+    const multiRows = (await csvText(downloads[1]!)).trimEnd().split('\r\n')
+    expect(multiRows).toHaveLength(expectedMatches.length + 1)
+    const exportedUsers = multiRows.slice(1).map((row) => row.split(',')[0])
+    expect(new Set(exportedUsers).size).toBe(exportedUsers.length)
+
+    // 3. Zero matches -> filtered export button is disabled.
+    await user.clear(search)
+    await user.type(search, 'zz_no_match_xyz')
+    expect(within(mutualCard).getByRole('button', { name: /Export Mutual followers as CSV \(no matching accounts\)/ })).toBeDisabled()
+
+    // 4. Clearing search restores full category export scope.
+    await user.clear(search)
+    expect(
+      within(mutualCard).getByRole('button', { name: new RegExp(`Export ${prevAnalysis.mutual.length} Mutual followers accounts as CSV`) }),
+    ).toBeEnabled()
   })
 })

@@ -159,3 +159,30 @@ export function compareSnapshots(base: AccountLists, target: AccountLists): Snap
     noLongerNotFollowingBack: intersection(targetAnalysis.mutual, toMap(baseAnalysis.notFollowingBack)),
   }
 }
+
+export interface ComparisonMatchSummary {
+  /** Number of unique usernames (normalized) across all comparison lists. */
+  uniqueAccounts: number
+  /** Number of comparison lists containing at least one matching account. */
+  categoryCount: number
+}
+
+/**
+ * Counts unique accounts and non-empty categories across a (typically filtered)
+ * comparison result without removing legitimate entries from individual lists.
+ */
+export function summarizeComparisonMatches(comparison: SnapshotComparison): ComparisonMatchSummary {
+  const unique = new Set<string>()
+  let categoryCount = 0
+
+  for (const list of Object.values(comparison) as AccountEntry[][]) {
+    if (list.length === 0) continue
+    categoryCount++
+    for (const account of list) {
+      const key = toUsernameKey(account.username || account.displayUsername)
+      if (key !== '') unique.add(key)
+    }
+  }
+
+  return { uniqueAccounts: unique.size, categoryCount }
+}

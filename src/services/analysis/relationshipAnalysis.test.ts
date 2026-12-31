@@ -4,6 +4,7 @@ import {
   analyzeRelationships,
   compareSnapshots,
   indexAccounts,
+  summarizeComparisonMatches,
   summarizeSnapshot,
   toUsernameKey,
 } from './relationshipAnalysis'
@@ -273,5 +274,50 @@ describe('compareSnapshots', () => {
       { followers: [acc('Sample.Display')], following: [] },
     )
     expect(shownResult.newFollowers[0]).toMatchObject({ username: 'sample.display', displayUsername: 'Sample.Display' })
+  })
+})
+
+describe('summarizeComparisonMatches', () => {
+  const emptyComparison = {
+    newFollowers: [],
+    lostFollowers: [],
+    newFollowing: [],
+    unfollowed: [],
+    newlyNotFollowingBack: [],
+    noLongerNotFollowingBack: [],
+  }
+
+  it('returns zero for empty results', () => {
+    expect(summarizeComparisonMatches(emptyComparison)).toEqual({ uniqueAccounts: 0, categoryCount: 0 })
+  })
+
+  it('counts one account appearing in one category', () => {
+    expect(
+      summarizeComparisonMatches({
+        ...emptyComparison,
+        newFollowers: [acc('alpha_one')],
+      }),
+    ).toEqual({ uniqueAccounts: 1, categoryCount: 1 })
+  })
+
+  it('deduplicates accounts appearing across multiple categories and normalizes casing/prefix', () => {
+    expect(
+      summarizeComparisonMatches({
+        ...emptyComparison,
+        lostFollowers: [acc('pebble.olive')],
+        newlyNotFollowingBack: [acc('  @PEBBLE.OLIVE ')],
+      }),
+    ).toEqual({ uniqueAccounts: 1, categoryCount: 2 })
+  })
+
+  it('counts multiple unique accounts across several categories accurately', () => {
+    expect(
+      summarizeComparisonMatches({
+        ...emptyComparison,
+        newFollowers: [acc('alpha'), acc('beta')],
+        lostFollowers: [acc('gamma')],
+        newlyNotFollowingBack: [acc('GAMMA'), acc('delta')],
+      }),
+    ).toEqual({ uniqueAccounts: 4, categoryCount: 3 })
   })
 })

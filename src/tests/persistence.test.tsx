@@ -26,8 +26,8 @@ const settle = () => act(() => new Promise((resolve) => setTimeout(resolve, 0)))
 
 async function importExport(file: File) {
   const user = userEvent.setup()
-  await user.click(screen.getAllByRole('button', { name: 'Upload ZIP' })[0]!)
-  const dialog = screen.getByRole('dialog', { name: 'Upload Instagram data export' })
+  await user.click(screen.getAllByRole('button', { name: 'Import ZIP' })[0]!)
+  const dialog = screen.getByRole('dialog', { name: 'Import Instagram data export' })
   await user.upload(within(dialog).getByTestId('upload-input'), file)
   await user.click(within(dialog).getByRole('button', { name: 'Analyze export' }))
   await waitFor(() => expect(within(dialog).getByText('Import complete')).toBeInTheDocument())
@@ -72,7 +72,7 @@ describe('snapshot persistence', () => {
     const table = screen.getByRole('table')
     await user.click(within(table).getAllByRole('link', { name: /^View details of snapshot 2/ })[0]!)
     await settle()
-    expect(screen.getByRole('heading', { level: 1, name: 'Snapshot 2' })).toBeInTheDocument()
+    expect(screen.getByText('Snapshot #2 of 2')).toBeInTheDocument()
     const summary = screen.getByRole('region', { name: 'Snapshot summary' })
     expect(within(summary).getByText('Following').closest('div.group')?.querySelector('p')).toHaveTextContent('2')
     expect(screen.getByRole('link', { name: /Compare with previous/ })).toBeInTheDocument()
@@ -85,13 +85,14 @@ describe('snapshot persistence', () => {
     await closeDialog(await importExport(await smallExport()))
     view = await reload(view, '#/history')
 
-    await user.click(within(screen.getByRole('table')).getAllByRole('button', { name: /^Delete snapshot 1/ })[0]!)
+    await user.click(within(screen.getByRole('table')).getAllByRole('button', { name: /^More actions for snapshot 1/ })[0]!)
+    await user.click(screen.getByRole('menuitem', { name: 'Delete snapshot' }))
     await user.click(within(screen.getByRole('alertdialog')).getByRole('button', { name: 'Delete snapshot' }))
     await waitFor(() => expect(screen.getByText('1 snapshot')).toBeInTheDocument())
 
     await reload(view, '#/history')
     expect(screen.getByText('1 snapshot')).toBeInTheDocument()
-    expect(within(screen.getByRole('table')).getByText('Snapshot 1')).toBeInTheDocument()
+    expect(within(screen.getByRole('table')).getByText(/Snapshot #1/)).toBeInTheDocument()
   })
 
   it('clears all history after confirmation', async () => {
@@ -117,8 +118,8 @@ describe('snapshot persistence', () => {
 
   it('does not save anything when the user cancels an import', async () => {
     const view = await renderApp()
-    fireEvent.click(screen.getAllByRole('button', { name: 'Upload ZIP' })[0]!)
-    const dialog = screen.getByRole('dialog', { name: 'Upload Instagram data export' })
+    fireEvent.click(screen.getAllByRole('button', { name: 'Import ZIP' })[0]!)
+    const dialog = screen.getByRole('dialog', { name: 'Import Instagram data export' })
     await userEvent.setup().upload(within(dialog).getByTestId('upload-input'), await buildStandardExport())
 
     fireEvent.click(within(dialog).getByRole('button', { name: 'Analyze export' }))
@@ -128,7 +129,7 @@ describe('snapshot persistence', () => {
     expect(within(dialog).queryByText('Import complete')).not.toBeInTheDocument()
     expect((await snapshotRepository.listSnapshots()).snapshots).toHaveLength(0)
     await reload(view)
-    expect(screen.getByText('Welcome to FollowBack Tracker')).toBeInTheDocument()
+    expect(screen.getByText('Who doesn’t follow you back?')).toBeInTheDocument()
   })
 
   it('keeps working in memory when browser storage is unavailable', async () => {
@@ -150,11 +151,11 @@ describe('snapshot persistence', () => {
 
   it('never writes demo data to storage', async () => {
     const view = await renderApp()
-    await userEvent.setup().click(screen.getByRole('button', { name: 'Explore demo data' }))
+    await userEvent.setup().click(screen.getByRole('button', { name: 'Try demo data' }))
     expect(screen.getAllByText('Synthetic demo data').length).toBeGreaterThan(0)
     expect((await snapshotRepository.listSnapshots()).snapshots).toHaveLength(0)
     await reload(view)
-    expect(screen.getByText('Welcome to FollowBack Tracker')).toBeInTheDocument()
+    expect(screen.getByText('Who doesn’t follow you back?')).toBeInTheDocument()
   })
 
   it('keeps the snapshot but shows no stale result when the dialog is closed while saving', async () => {
@@ -179,8 +180,8 @@ describe('snapshot persistence', () => {
     render(<App repository={slowRepository} />)
     await waitFor(() => expect(screen.queryByText('Loading saved snapshots…')).not.toBeInTheDocument())
 
-    await user.click(screen.getAllByRole('button', { name: 'Upload ZIP' })[0]!)
-    const dialog = screen.getByRole('dialog', { name: 'Upload Instagram data export' })
+    await user.click(screen.getAllByRole('button', { name: 'Import ZIP' })[0]!)
+    const dialog = screen.getByRole('dialog', { name: 'Import Instagram data export' })
     await user.upload(within(dialog).getByTestId('upload-input'), await buildStandardExport())
     await user.click(within(dialog).getByRole('button', { name: 'Analyze export' }))
 
@@ -202,8 +203,8 @@ describe('snapshot persistence', () => {
     expect(screen.getByRole('region', { name: 'Key metrics' })).toBeInTheDocument()
 
     // Reopening shows a fresh dialog, not the previous result.
-    await user.click(screen.getAllByRole('button', { name: 'Upload ZIP' })[0]!)
-    const reopened = screen.getByRole('dialog', { name: 'Upload Instagram data export' })
+    await user.click(screen.getAllByRole('button', { name: 'Import ZIP' })[0]!)
+    const reopened = screen.getByRole('dialog', { name: 'Import Instagram data export' })
     expect(within(reopened).queryByText('Import complete')).not.toBeInTheDocument()
     expect(within(reopened).getByText(/Drag & drop/)).toBeInTheDocument()
     expect(within(reopened).getByRole('button', { name: 'Analyze export' })).toBeDisabled()

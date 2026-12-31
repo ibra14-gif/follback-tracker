@@ -31,12 +31,12 @@ export const EXPORT_LISTS: Record<ExportListKind, ExportListInfo> = {
   newFollowing: { label: 'New following', slug: 'new-following', dateHeader: 'You followed on' },
   unfollowed: { label: 'Unfollowed', slug: 'unfollowed', dateHeader: 'You had followed since' },
   newlyNotFollowingBack: {
-    label: 'Newly not following back',
+    label: 'No longer mutual',
     slug: 'newly-not-following-back',
     dateHeader: 'You followed on',
   },
   noLongerNotFollowingBack: {
-    label: 'No longer not following back',
+    label: 'Now mutual',
     slug: 'no-longer-not-following-back',
     dateHeader: 'Mutual since',
   },

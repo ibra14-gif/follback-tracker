@@ -1,6 +1,7 @@
-import { Database, RotateCcw, Trash2, TriangleAlert } from 'lucide-react'
+import { Database, FlaskConical, HardDrive, RotateCcw, Trash2, TriangleAlert } from 'lucide-react'
 import { useEffect, useState } from 'react'
 import { LocalStorageNotice } from '@/components/history/LocalStorageNotice'
+import { Badge } from '@/components/ui/Badge'
 import { Button } from '@/components/ui/Button'
 import { Card, CardHeader } from '@/components/ui/Card'
 import { ConfirmDialog } from '@/components/ui/ConfirmDialog'
@@ -35,16 +36,32 @@ export function LocalDataCard() {
 
   const recordCount = snapshots.reduce((total, s) => total + s.followers.length + s.following.length, 0)
   const oldest = snapshots[snapshots.length - 1]
-  const location = isDemoData
-    ? 'memory only (demo data is never saved)'
+  const storageMode = isDemoData
+    ? {
+        tone: 'warning' as const,
+        icon: FlaskConical,
+        label: 'Demo mode (memory only)',
+        summary: 'Synthetic sample data is loaded in memory only and is never written to browser storage.',
+      }
     : storage.error
-      ? 'memory only (browser storage unavailable)'
-      : 'this browser (IndexedDB)'
+      ? {
+          tone: 'danger' as const,
+          icon: TriangleAlert,
+          label: 'Temporary session (not saved)',
+          summary: 'IndexedDB storage failed. Current snapshots stay in memory only and will be lost on reload.',
+        }
+      : {
+          tone: 'success' as const,
+          icon: HardDrive,
+          label: 'Saved locally (IndexedDB)',
+          summary: 'Snapshots persist in this browser on this device. Clearing browser data removes them.',
+        }
+  const StatusIcon = storageMode.icon
 
   const stats = [
-    { label: 'Saved snapshots', value: formatNumber(snapshots.length) },
+    { label: isDemoData ? 'Demo snapshots' : 'Saved snapshots', value: formatNumber(snapshots.length) },
     { label: 'Account records', value: formatNumber(recordCount) },
-    { label: 'Oldest snapshot', value: oldest ? formatDate(oldest.createdAt) : '—' },
+    { label: 'Oldest import', value: oldest ? formatDate(oldest.createdAt) : '—' },
     { label: 'Storage used', value: usage === null ? '—' : `≈ ${formatFileSize(usage)}` },
   ]
 
@@ -77,7 +94,13 @@ export function LocalDataCard() {
             Local data
           </span>
         }
-        description={`Snapshots are kept in ${location}.`}
+        description={storageMode.summary}
+        action={
+          <Badge tone={storageMode.tone}>
+            <StatusIcon aria-hidden="true" />
+            {storageMode.label}
+          </Badge>
+        }
       />
       <div className="space-y-4 p-5">
         <LocalStorageNotice className="bg-canvas/30" />

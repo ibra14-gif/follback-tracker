@@ -1,8 +1,11 @@
-import { Menu, X } from 'lucide-react'
-import { useCallback, useRef, useState, type ReactNode } from 'react'
-import { useFocusTrap } from '@/hooks/useFocusTrap'
-import type { RouteId } from '@/hooks/useHashRoute'
+import { FlaskConical, ShieldCheck } from 'lucide-react'
+import type { ReactNode } from 'react'
+import { Badge } from '@/components/ui/Badge'
+import { useSnapshots } from '@/context/snapshots-context'
+import { buildHref, type RouteId } from '@/hooks/useHashRoute'
+import { cn } from '@/utils/cn'
 import { Logo } from './Logo'
+import { NAV_ITEMS } from './navigation'
 import { Sidebar } from './Sidebar'
 
 interface AppLayoutProps {
@@ -10,15 +13,8 @@ interface AppLayoutProps {
   children: ReactNode
 }
 
-const MOBILE_NAV_ID = 'mobile-navigation'
-
 export function AppLayout({ currentRoute, children }: AppLayoutProps) {
-  const [mobileNavOpen, setMobileNavOpen] = useState(false)
-  const drawerRef = useRef<HTMLDivElement>(null)
-  const closeMobileNav = useCallback(() => setMobileNavOpen(false), [])
-
-  // Focus moves into the drawer, stays there, and returns to the menu button on close.
-  useFocusTrap(drawerRef, mobileNavOpen, closeMobileNav)
+  const { isDemoData, snapshots } = useSnapshots()
 
   return (
     <div className="min-h-screen">
@@ -38,55 +34,68 @@ export function AppLayout({ currentRoute, children }: AppLayoutProps) {
         <Sidebar currentRoute={currentRoute} />
       </aside>
 
-      {/* Mobile top bar */}
-      <header className="sticky top-0 z-30 flex h-14 items-center justify-between border-b border-line bg-sidebar/90 px-4 backdrop-blur lg:hidden">
-        <Logo />
-        <button
-          type="button"
-          onClick={() => setMobileNavOpen(true)}
-          aria-label="Open navigation"
-          aria-expanded={mobileNavOpen}
-          aria-controls={MOBILE_NAV_ID}
-          className="flex size-9 items-center justify-center rounded-lg text-fg-muted hover:bg-card hover:text-fg focus-visible:outline-2 focus-visible:outline-accent"
+      {/* Mobile top bar — single navigation lives in the bottom bar; top bar surfaces brand, demo state, and local-only link */}
+      <header className="sticky top-0 z-30 flex h-14 items-center justify-between gap-2 border-b border-line bg-sidebar/90 px-4 backdrop-blur lg:hidden">
+        <a
+          href={buildHref('dashboard')}
+          aria-label="FollowBack Tracker home"
+          className="min-w-0 rounded-lg focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent"
         >
-          <Menu className="size-5" aria-hidden="true" />
-        </button>
+          <Logo />
+        </a>
+        <div className="flex shrink-0 items-center gap-1.5">
+          {isDemoData && snapshots.length > 0 && (
+            <Badge tone="warning">
+              <FlaskConical aria-hidden="true" />
+              Demo
+            </Badge>
+          )}
+          <a
+            href={buildHref('settings')}
+            aria-label="Local-only storage. View privacy and data settings"
+            className="inline-flex h-8 items-center gap-1.5 rounded-md border border-line bg-card/70 px-2 text-xs font-medium text-fg-muted transition-colors hover:border-line-strong hover:text-fg focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent"
+          >
+            <ShieldCheck className="size-3.5 shrink-0 text-success" aria-hidden="true" />
+            <span className="hidden min-[380px]:inline">Local-only</span>
+          </a>
+        </div>
       </header>
 
-      {/* Mobile drawer */}
-      {mobileNavOpen && (
-        <div className="fixed inset-0 z-40 lg:hidden">
-          <div
-            className="absolute inset-0 animate-fade-in bg-black/60 backdrop-blur-sm"
-            onClick={closeMobileNav}
-            aria-hidden="true"
-          />
-          <div
-            ref={drawerRef}
-            id={MOBILE_NAV_ID}
-            role="dialog"
-            aria-modal="true"
-            aria-label="Navigation"
-            tabIndex={-1}
-            className="absolute inset-y-0 left-0 flex w-72 max-w-[85vw] animate-slide-in-left flex-col border-r border-line shadow-2xl focus:outline-none"
-          >
-            {/* Close button first in DOM order so it receives focus on open. */}
-            <button
-              type="button"
-              onClick={closeMobileNav}
-              aria-label="Close navigation"
-              className="absolute top-4 right-3 z-10 flex size-8 items-center justify-center rounded-lg text-fg-muted hover:bg-card hover:text-fg focus-visible:outline-2 focus-visible:outline-accent"
-            >
-              <X className="size-4" aria-hidden="true" />
-            </button>
-            <Sidebar currentRoute={currentRoute} onNavigate={closeMobileNav} />
-          </div>
-        </div>
-      )}
-
-      <main id="main-content" tabIndex={-1} className="focus:outline-none lg:pl-64">
-        <div className="mx-auto w-full max-w-7xl px-4 py-6 sm:px-6 lg:px-10 lg:py-10">{children}</div>
+      <main
+        id="main-content"
+        tabIndex={-1}
+        className="pb-[calc(var(--mobile-nav-height)+var(--safe-bottom)+1.25rem)] focus:outline-none lg:pb-0 lg:pl-64"
+      >
+        <div className="mx-auto w-full max-w-7xl px-4 py-5 sm:px-6 sm:py-6 lg:px-10 lg:py-10">{children}</div>
       </main>
+
+      {/* Mobile bottom navigation bar — single source of navigation for all 5 screens */}
+      <nav
+        aria-label="Mobile navigation"
+        className="fixed inset-x-0 bottom-0 z-30 min-h-[var(--mobile-nav-height)] border-t border-line bg-sidebar/95 pb-[var(--safe-bottom)] backdrop-blur lg:hidden"
+      >
+        <ul className="grid grid-cols-5">
+          {NAV_ITEMS.map(({ id, label, icon: Icon }) => {
+            const active = id === currentRoute
+            return (
+              <li key={id}>
+                <a
+                  href={buildHref(id)}
+                  aria-current={active ? 'page' : undefined}
+                  className={cn(
+                    'flex min-h-[var(--mobile-nav-height)] flex-col items-center justify-center gap-0.5 px-1 py-1.5 text-[11px] font-medium transition-colors',
+                    'focus-visible:outline-2 focus-visible:outline-offset-[-2px] focus-visible:outline-accent',
+                    active ? 'text-accent' : 'text-fg-muted hover:text-fg',
+                  )}
+                >
+                  <Icon className="size-4 shrink-0" aria-hidden="true" />
+                  <span className="max-w-full truncate">{label}</span>
+                </a>
+              </li>
+            )
+          })}
+        </ul>
+      </nav>
     </div>
   )
 }

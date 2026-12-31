@@ -5,6 +5,7 @@ import { NAV_ITEMS } from '@/components/layout/navigation'
 import { StorageStatusBanner } from '@/components/layout/StorageStatusBanner'
 import { ToastProvider } from '@/components/ui/ToastProvider'
 import { UploadDialogProvider } from '@/components/upload/UploadDialogProvider'
+import { AccountsViewProvider } from '@/context/AccountsViewProvider'
 import { useSnapshots } from '@/context/snapshots-context'
 import { SnapshotsProvider } from '@/context/SnapshotsProvider'
 import { useHashRoute, type Route } from '@/hooks/useHashRoute'
@@ -61,12 +62,14 @@ function App({ initialDemoData = false, repository }: AppProps) {
   return (
     <ToastProvider>
       <SnapshotsProvider initialDemoData={initialDemoData} {...(repository ? { repository } : {})}>
-        <UploadDialogProvider>
-          <AppLayout currentRoute={route.id}>
-            <StorageStatusBanner />
-            <CurrentPage route={route} />
-          </AppLayout>
-        </UploadDialogProvider>
+        <AccountsViewProvider>
+          <UploadDialogProvider>
+            <AppLayout currentRoute={route.id}>
+              <StorageStatusBanner />
+              <CurrentPage route={route} />
+            </AppLayout>
+          </UploadDialogProvider>
+        </AccountsViewProvider>
       </SnapshotsProvider>
     </ToastProvider>
   )

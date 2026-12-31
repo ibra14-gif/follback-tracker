@@ -20,8 +20,8 @@ async function renderEmpty(hash = '') {
 
 async function importZip(file: File) {
   const user = userEvent.setup()
-  await user.click(screen.getAllByRole('button', { name: 'Upload ZIP' })[0]!)
-  const dialog = screen.getByRole('dialog', { name: 'Upload Instagram data export' })
+  await user.click(screen.getAllByRole('button', { name: 'Import ZIP' })[0]!)
+  const dialog = screen.getByRole('dialog', { name: 'Import Instagram data export' })
   await user.upload(within(dialog).getByTestId('upload-input'), file)
   await user.click(within(dialog).getByRole('button', { name: 'Analyze export' }))
   await waitFor(() => expect(within(dialog).getByText('Import complete')).toBeInTheDocument())
@@ -40,13 +40,20 @@ const latest = createMockSnapshots()[0]!
 const analysis = analyzeRelationships(latest)
 
 describe('App', () => {
-  it('starts with an empty state and can load demo data on request', async () => {
+  it('starts with an empty state, exposes the export guide, and can load demo data', async () => {
     const user = userEvent.setup()
     await renderEmpty()
-    expect(screen.getByText('Welcome to FollowBack Tracker')).toBeInTheDocument()
+    expect(screen.getByText('Who doesn’t follow you back?')).toBeInTheDocument()
     expect(screen.queryByText('Synthetic demo data')).not.toBeInTheDocument()
 
-    await user.click(screen.getByRole('button', { name: 'Explore demo data' }))
+    // P1.1: Help guide opens directly from empty state without selecting a file.
+    await user.click(screen.getByRole('button', { name: 'How to get your ZIP' }))
+    expect(screen.getByText('Three settings that matter')).toBeInTheDocument()
+    expect(screen.getByText('Followers and following')).toBeInTheDocument()
+    expect(screen.getByText('All time')).toBeInTheDocument()
+    expect(screen.getByText('JSON')).toBeInTheDocument()
+
+    await user.click(screen.getByRole('button', { name: 'Try demo data' }))
     expect(screen.getAllByText('Synthetic demo data').length).toBeGreaterThan(0)
     expect(screen.getByText('Followers only')).toBeInTheDocument()
   })
@@ -58,12 +65,24 @@ describe('App', () => {
     await user.click(within(dialog).getByRole('button', { name: 'Close' }))
 
     const metrics = screen.getByRole('region', { name: 'Key metrics' })
-    const value = (label: string) => within(metrics).getByText(label).closest('a, div.group')?.querySelector('p')
+    const value = (label: string) =>
+      within(metrics).getByText(label).closest('a.group, div.group, div.rounded-xl')?.querySelector('p')
     expect(value('Followers')).toHaveTextContent('4')
     expect(value('Following')).toHaveTextContent('4')
     expect(value('Not following back')).toHaveTextContent('2')
     expect(value('Mutual followers')).toHaveTextContent('2')
     expect(value('Followers only')).toHaveTextContent('2')
+  })
+
+  it('renders unique gradient IDs with userSpaceOnUse on every logo instance', () => {
+    renderAt('')
+    const gradients = Array.from(document.querySelectorAll('linearGradient'))
+    expect(gradients.length).toBeGreaterThanOrEqual(2)
+    const ids = gradients.map((el) => el.getAttribute('id'))
+    expect(new Set(ids).size).toBe(ids.length)
+    for (const gradient of gradients) {
+      expect(gradient).toHaveAttribute('gradientUnits', 'userSpaceOnUse')
+    }
   })
 
   it('shows a category empty state when everyone follows back', async () => {
@@ -147,19 +166,21 @@ describe('App', () => {
     expect(screen.getByText(/match “zz-no-such-user”/)).toBeInTheDocument()
   })
 
-  it('deletes a snapshot after confirmation', async () => {
+  it('deletes a snapshot after opening the more actions menu and confirming', async () => {
     const user = userEvent.setup()
     renderAt('#/history')
     // Scope to the desktop table (jsdom also renders the mobile card list).
-    const rows = () => within(screen.getByRole('table')).getAllByRole('button', { name: /^Delete snapshot \d+ from/ })
-    const before = rows().length
+    const moreButtons = () =>
+      within(screen.getByRole('table')).getAllByRole('button', { name: /^More actions for snapshot \d+/ })
+    const before = moreButtons().length
 
-    await user.click(rows()[0]!)
+    await user.click(moreButtons()[0]!)
+    await user.click(screen.getByRole('menuitem', { name: 'Delete snapshot' }))
     const dialog = screen.getByRole('alertdialog', { name: 'Delete this snapshot?' })
     await user.click(within(dialog).getByRole('button', { name: 'Delete snapshot' }))
 
     expect(screen.queryByRole('alertdialog')).not.toBeInTheDocument()
-    expect(rows()).toHaveLength(before - 1)
+    expect(moreButtons()).toHaveLength(before - 1)
     expect(screen.getByText('Snapshot deleted')).toBeInTheDocument()
   })
 
@@ -173,30 +194,112 @@ describe('App', () => {
     expect(screen.getByText('History cleared')).toBeInTheDocument()
 
     await navigateViaLink('Dashboard')
-    expect(screen.getByText('Welcome to FollowBack Tracker')).toBeInTheDocument()
+    expect(screen.getByText('Who doesn’t follow you back?')).toBeInTheDocument()
   })
 
-  it('validates the uploaded file type without reading it', async () => {
+  it('validates the uploaded file type, collapses the guide on valid ZIP, and allows changing file', async () => {
     const user = userEvent.setup({ applyAccept: false })
     renderAt('')
-    await user.click(screen.getAllByRole('button', { name: 'Upload ZIP' })[0]!)
+    await user.click(screen.getAllByRole('button', { name: 'Import ZIP' })[0]!)
 
-    const dialog = screen.getByRole('dialog', { name: 'Upload Instagram data export' })
+    const dialog = screen.getByRole('dialog', { name: 'Import Instagram data export' })
     const input = within(dialog).getByTestId('upload-input')
+
+    // Open guide first, then verify selecting a valid ZIP collapses it automatically.
+    await user.click(within(dialog).getByRole('button', { name: 'How to get your ZIP' }))
+    expect(within(dialog).getByText('Three settings that matter')).toBeInTheDocument()
 
     await user.upload(input, new File(['x'], 'notes.txt', { type: 'text/plain' }))
     expect(within(dialog).getByRole('alert')).toHaveTextContent('not a ZIP file')
 
     await user.upload(input, new File(['x'], 'export.zip', { type: 'application/zip' }))
     expect(within(dialog).getByText('export.zip')).toBeInTheDocument()
+    expect(within(dialog).getByText(/File selected · Ready to analyze/)).toBeInTheDocument()
+    expect(within(dialog).queryByText(/Valid ZIP/)).not.toBeInTheDocument()
+    expect(within(dialog).getByRole('button', { name: 'Change file' })).toBeInTheDocument()
+    expect(within(dialog).queryByText('Three settings that matter')).not.toBeInTheDocument()
     expect(within(dialog).getByRole('button', { name: 'Analyze export' })).toBeEnabled()
+  })
+
+  it('does not claim a corrupt or empty ZIP is valid before analysis (P2.5 #02 regression)', async () => {
+    const user = userEvent.setup()
+    await renderEmpty()
+    await user.click(screen.getAllByRole('button', { name: 'Import ZIP' })[0]!)
+    const dialog = screen.getByRole('dialog', { name: 'Import Instagram data export' })
+    const input = within(dialog).getByTestId('upload-input')
+
+    // Empty file fails metadata validation immediately.
+    await user.upload(input, new File([], 'empty.zip', { type: 'application/zip' }))
+    expect(within(dialog).getByRole('alert')).toHaveTextContent(/empty/i)
+
+    // Corrupt 4-byte ZIP must NOT show "Valid ZIP" before analysis and must fail cleanly.
+    await user.upload(input, new File(['fake'], 'broken.zip', { type: 'application/zip' }))
+    expect(within(dialog).getByText(/File selected · Ready to analyze/)).toBeInTheDocument()
+    expect(within(dialog).queryByText(/Valid ZIP/)).not.toBeInTheDocument()
+
+    await user.click(within(dialog).getByRole('button', { name: 'Analyze export' }))
+    await waitFor(() => expect(within(dialog).getByText('Import failed')).toBeInTheDocument())
+    expect(within(dialog).getByRole('alert')).toHaveTextContent(/not a valid ZIP archive/i)
+
+    await user.click(within(dialog).getByRole('button', { name: 'Choose another file' }))
+    expect(within(dialog).getByRole('button', { name: 'Analyze export' })).toBeDisabled()
+    await user.click(within(dialog).getByRole('button', { name: 'Cancel' }))
+    expect(screen.getByText('Who doesn’t follow you back?')).toBeInTheDocument()
+  })
+
+  it('resets the target category from Dashboard links while preserving filters on nav return (P2.5 #03 regression)', async () => {
+    const user = userEvent.setup()
+    renderAt('#/accounts?tab=notFollowingBack')
+
+    // Filter both "Not following back" and "Mutual followers".
+    await user.type(screen.getByRole('searchbox', { name: /search accounts/i }), 'amberorbit.studio')
+    expect(screen.getByText(/Showing 1 of 1 \(filtered from 52\) accounts/)).toBeInTheDocument()
+
+    await user.click(screen.getByRole('tab', { name: /Mutual followers/ }))
+    await act(() => new Promise((resolve) => setTimeout(resolve, 0)))
+    const mutualSearch = screen.getByRole('searchbox', { name: /search accounts/i })
+    const mutualTarget = analysis.mutual[0]!.displayUsername
+    await user.type(mutualSearch, mutualTarget)
+    expect(screen.getByText(/Showing 1 of 1/)).toBeInTheDocument()
+
+    // Returning via Accounts navigation preserves the last active tab and its filter.
+    await navigateViaLink('Dashboard')
+    await navigateViaLink('Accounts')
+    expect(screen.getByRole('tab', { name: /Mutual followers/ })).toHaveAttribute('aria-selected', 'true')
+    expect(screen.getByRole('searchbox', { name: /search accounts/i })).toHaveValue(mutualTarget)
+
+    // Clicking Dashboard "View 52 accounts" clears "Not following back" filter only.
+    await navigateViaLink('Dashboard')
+    await user.click(screen.getByRole('link', { name: 'View 52 accounts' }))
+    await act(() => new Promise((resolve) => setTimeout(resolve, 0)))
+    expect(screen.getByRole('tab', { name: /Not following back/ })).toHaveAttribute('aria-selected', 'true')
+    expect(screen.getByRole('searchbox', { name: /search accounts/i })).toHaveValue('')
+    expect(screen.getByText(/Showing 25 of 52 accounts/)).toBeInTheDocument()
+
+    // Mutual followers filter remained untouched.
+    await user.click(screen.getByRole('tab', { name: /Mutual followers/ }))
+    await act(() => new Promise((resolve) => setTimeout(resolve, 0)))
+    expect(screen.getByRole('searchbox', { name: /search accounts/i })).toHaveValue(mutualTarget)
+  })
+
+  it('shows clear comparison reference only when a previous import exists (P2.5 #09 regression)', async () => {
+    const user = userEvent.setup()
+    await renderEmpty()
+    // Consolidated empty-state privacy message (not duplicated).
+    expect(screen.getByText('Your ZIP stays in this browser. No Instagram login required.')).toBeInTheDocument()
+    expect(screen.queryByText(/Your data never leaves your device\./)).not.toBeInTheDocument()
+
+    const dialog = await importZip(await buildStandardExport())
+    await user.click(within(dialog).getByRole('button', { name: 'Close' }))
+    expect(screen.queryByText(/Compared to previous import/)).not.toBeInTheDocument()
+    expect(screen.getByText(/First import — import another export later/)).toBeInTheDocument()
   })
 
   it('imports a synthetic export and shows the detected counts', async () => {
     const user = userEvent.setup()
     renderAt('')
-    await user.click(screen.getAllByRole('button', { name: 'Upload ZIP' })[0]!)
-    const dialog = screen.getByRole('dialog', { name: 'Upload Instagram data export' })
+    await user.click(screen.getAllByRole('button', { name: 'Import ZIP' })[0]!)
+    const dialog = screen.getByRole('dialog', { name: 'Import Instagram data export' })
 
     await user.upload(within(dialog).getByTestId('upload-input'), await buildStandardExport())
     await user.click(within(dialog).getByRole('button', { name: 'Analyze export' }))
@@ -215,11 +318,11 @@ describe('App', () => {
     expect(screen.getByRole('link', { name: '@demo_echo' })).toBeInTheDocument()
   })
 
-  it('shows a clear error when the export is missing the following list', async () => {
+  it('shows a clear error when the export is missing the following list and links back to the guide', async () => {
     const user = userEvent.setup()
     renderAt('')
-    await user.click(screen.getAllByRole('button', { name: 'Upload ZIP' })[0]!)
-    const dialog = screen.getByRole('dialog', { name: 'Upload Instagram data export' })
+    await user.click(screen.getAllByRole('button', { name: 'Import ZIP' })[0]!)
+    const dialog = screen.getByRole('dialog', { name: 'Import Instagram data export' })
 
     const zip = toZipFile(await buildZip({ 'connections/followers_and_following/followers_1.json': followersJson(['sample_a']) }))
     await user.upload(within(dialog).getByTestId('upload-input'), zip)
@@ -227,35 +330,24 @@ describe('App', () => {
 
     await waitFor(() => expect(within(dialog).getByText('Import failed')).toBeInTheDocument())
     expect(within(dialog).getByRole('alert')).toHaveTextContent(/no following list/i)
+    expect(within(dialog).getByRole('button', { name: 'View export guide' })).toBeInTheDocument()
     await user.click(within(dialog).getByRole('button', { name: 'Choose another file' }))
     expect(within(dialog).getByText(/Drag & drop/)).toBeInTheDocument()
     // The demo data is untouched after a failed import.
     expect(screen.getAllByText('Synthetic demo data').length).toBeGreaterThan(0)
   })
 
-  it('keeps keyboard focus inside the mobile navigation and restores it on close', async () => {
-    const user = userEvent.setup()
+  it('provides single mobile bottom navigation with status indicators and desktop sidebar intact (P2.5 #07)', () => {
     renderAt('')
-    const menuButton = screen.getByRole('button', { name: 'Open navigation' })
-    expect(menuButton).toHaveAttribute('aria-controls', 'mobile-navigation')
+    // Redundant hamburger drawer menu is gone on mobile.
+    expect(screen.queryByRole('button', { name: 'Open navigation' })).not.toBeInTheDocument()
 
-    await user.click(menuButton)
-    const drawer = screen.getByRole('dialog', { name: 'Navigation' })
-    expect(menuButton).toHaveAttribute('aria-expanded', 'true')
-    expect(drawer).toContainElement(document.activeElement as HTMLElement)
-    expect(document.activeElement).toHaveAccessibleName('Close navigation')
-
-    // Shift+Tab from the first element wraps to the last; Tab from the last wraps to the first.
-    await user.tab({ shift: true })
-    expect(drawer).toContainElement(document.activeElement as HTMLElement)
-    const last = document.activeElement
-    await user.tab()
-    expect(document.activeElement).toHaveAccessibleName('Close navigation')
-    expect(last).not.toBe(document.activeElement)
-
-    await user.keyboard('{Escape}')
-    expect(screen.queryByRole('dialog', { name: 'Navigation' })).not.toBeInTheDocument()
-    expect(document.activeElement).toBe(menuButton)
-    expect(document.body.style.overflow).toBe('')
+    const mobileNav = screen.getByRole('navigation', { name: 'Mobile navigation' })
+    for (const label of ['Dashboard', 'Accounts', 'History', 'Compare', 'Settings']) {
+      expect(within(mobileNav).getByRole('link', { name: label })).toBeInTheDocument()
+    }
+    expect(within(mobileNav).getByRole('link', { name: 'Dashboard' })).toHaveAttribute('aria-current', 'page')
+    expect(screen.getByRole('link', { name: /Local-only storage/i })).toHaveAttribute('href', '#/settings')
+    expect(screen.getByRole('navigation', { name: 'Main' })).toBeInTheDocument()
   })
 })
