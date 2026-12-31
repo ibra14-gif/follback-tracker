@@ -1,5 +1,7 @@
 @import 'tailwindcss';
 
+@custom-variant dark (&:where([data-theme="dark"], [data-theme="dark"] *));
+
 /*
  * Design tokens.
  * Every color in the app comes from here. Components use the generated
@@ -70,6 +72,34 @@
     color-scheme: dark;
     --mobile-nav-height: 3.75rem;
     --safe-bottom: env(safe-area-inset-bottom, 0px);
+  }
+
+  :root[data-theme='light'] {
+    color-scheme: light;
+
+    /* Surfaces */
+    --color-canvas: #f6f7fb;
+    --color-sidebar: #ffffff;
+    --color-card: #ffffff;
+    --color-card-hover: #f1f3f9;
+    --color-line: #e2e6ef;
+    --color-line-strong: #cdd3e1;
+
+    /* Text */
+    --color-fg: #141824;
+    --color-fg-muted: #525b70;
+    --color-on-accent: #ffffff;
+
+    /* Brand & status (WCAG AA contrast on light surfaces) */
+    --color-accent: #6351e6;
+    --color-accent-hover: #503fd1;
+    --color-success: #0f7f56;
+    --color-warning: #a96300;
+    --color-danger: #c6303f;
+
+    /* Chart series */
+    --color-chart-1: #6351e6;
+    --color-chart-2: #0f7a96;
   }
 
   html,

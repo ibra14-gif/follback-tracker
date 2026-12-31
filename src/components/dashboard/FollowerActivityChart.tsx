@@ -150,7 +150,7 @@ export function FollowerActivityChart({ snapshots }: FollowerActivityChartProps)
                     const point = payload?.[0]?.payload as ChartPoint | undefined
                     if (!active || !point) return null
                     return (
-                      <div className="min-w-44 rounded-lg border border-line bg-card px-3 py-2.5 shadow-xl shadow-black/40">
+                      <div className="min-w-44 rounded-lg border border-line bg-card px-3 py-2.5 shadow-xl shadow-black/10 dark:shadow-black/40">
                         <p className="mb-2 text-xs font-medium text-fg">{formatDate(point.createdAt)}</p>
                         {SERIES.map((series) => (
                           <div key={series.key} className="flex items-center justify-between gap-4 py-0.5">

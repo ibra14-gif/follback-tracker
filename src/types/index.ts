@@ -50,3 +50,18 @@ export interface SnapshotComparison {
   /** Not following back in the older snapshot; mutual in the newer one. */
   noLongerNotFollowingBack: AccountEntry[]
 }
+
+/** Optional user triage status kept separate from raw imported snapshots. */
+export type AccountStatusKind = 'ignored' | 'reviewed'
+
+export type AccountTriageFilter = 'needsReview' | 'reviewed' | 'ignored' | 'all'
+
+export interface AccountStatusEntry {
+  /** Normalized username key (matches AccountEntry.username). */
+  username: string
+  /** Display spelling preserved when the user marked the account. */
+  displayUsername: string
+  status: AccountStatusKind
+  /** Epoch milliseconds when the status was last updated. */
+  updatedAt: number
+}

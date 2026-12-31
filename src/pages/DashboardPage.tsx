@@ -9,6 +9,7 @@ import {
   UserRoundX,
   UsersRound,
 } from 'lucide-react'
+import { useMemo } from 'react'
 import { FollowerActivityChart } from '@/components/dashboard/FollowerActivityChart'
 import { RecentAnalysis } from '@/components/dashboard/RecentAnalysis'
 import { StatCard } from '@/components/dashboard/StatCard'
@@ -18,9 +19,12 @@ import { PageHeader } from '@/components/layout/PageHeader'
 import { buttonStyles } from '@/components/ui/button-styles'
 import { NoSnapshotsState } from '@/components/upload/NoSnapshotsState'
 import { UploadButton } from '@/components/upload/UploadButton'
+import { useAccountStatuses } from '@/context/account-status-context'
 import { useAccountsView } from '@/context/accounts-view-context'
 import { useSnapshots } from '@/context/snapshots-context'
 import { buildHref } from '@/hooks/useHashRoute'
+import { analyzeRelationships } from '@/services/analysis/relationshipAnalysis'
+import { partitionAccountsByStatus } from '@/utils/accountTriage'
 import { formatDate, formatDateTime, formatNumber } from '@/utils/format'
 
 function describeNotFollowingBackDelta(delta: number): string {
@@ -33,9 +37,15 @@ function describeNotFollowingBackDelta(delta: number): string {
 
 export function DashboardPage() {
   const { snapshots, latest, previous } = useSnapshots()
+  const { statuses } = useAccountStatuses()
   const { resetTabState } = useAccountsView()
 
-  if (!latest) {
+  const nfbTriage = useMemo(() => {
+    if (!latest) return null
+    return partitionAccountsByStatus(analyzeRelationships(latest).notFollowingBack, statuses)
+  }, [latest, statuses])
+
+  if (!latest || !nfbTriage) {
     return (
       <>
         <PageHeader title="Dashboard" description="Overview of your Instagram follower relationships." />
@@ -48,6 +58,8 @@ export function DashboardPage() {
     previous ? latest.summary[key] - previous.summary[key] : undefined
 
   const notFollowingBackCount = latest.summary.notFollowingBack
+  const hasMarkedNfb = nfbTriage.reviewed.length > 0 || nfbTriage.ignored.length > 0
+  const heroCount = hasMarkedNfb ? nfbTriage.needsReview.length : notFollowingBackCount
   const notFollowingBackDelta = delta('notFollowingBack')
   const DeltaIcon =
     notFollowingBackDelta === undefined
@@ -85,11 +97,18 @@ export function DashboardPage() {
               <div className="min-w-0">
                 <div className="flex items-center gap-2 text-sm font-medium text-fg-muted">
                   <UserRoundX className="size-4 shrink-0 text-accent" aria-hidden="true" />
-                  <span>Not following back</span>
+                  <span>{hasMarkedNfb ? 'Not following back · Needs review' : 'Not following back'}</span>
                 </div>
                 <p className="mt-2 text-4xl font-semibold tracking-tight text-fg tabular-nums sm:text-5xl">
-                  {formatNumber(notFollowingBackCount)}
+                  {formatNumber(heroCount)}
                 </p>
+                {hasMarkedNfb && (
+                  <p className="mt-1.5 text-xs text-fg-muted sm:text-sm">
+                    {formatNumber(nfbTriage.total)} total
+                    {nfbTriage.reviewed.length > 0 && ` · ${formatNumber(nfbTriage.reviewed.length)} reviewed`}
+                    {nfbTriage.ignored.length > 0 && ` · ${formatNumber(nfbTriage.ignored.length)} ignored`}
+                  </p>
+                )}
                 {notFollowingBackDelta !== undefined && DeltaIcon ? (
                   <p className="mt-2 inline-flex items-center gap-1.5 text-sm text-fg-muted">
                     <DeltaIcon className={`size-4 shrink-0 ${deltaTone}`} aria-hidden="true" />
@@ -105,9 +124,11 @@ export function DashboardPage() {
                 onClick={() => resetTabState(latest.id, 'notFollowingBack')}
                 className={buttonStyles({ variant: 'primary', className: 'h-11 w-full px-5 sm:w-auto' })}
               >
-                {notFollowingBackCount === 0
-                  ? 'View accounts'
-                  : `View ${formatNumber(notFollowingBackCount)} ${notFollowingBackCount === 1 ? 'account' : 'accounts'}`}
+                {hasMarkedNfb
+                  ? `View ${formatNumber(heroCount)} to review`
+                  : heroCount === 0
+                    ? 'View accounts'
+                    : `View ${formatNumber(heroCount)} ${heroCount === 1 ? 'account' : 'accounts'}`}
                 <ArrowRight aria-hidden="true" />
               </a>
             </div>

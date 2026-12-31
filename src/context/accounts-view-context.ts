@@ -1,5 +1,5 @@
 import { createContext, useContext } from 'react'
-import type { RelationshipCategory } from '@/types'
+import type { AccountTriageFilter, RelationshipCategory } from '@/types'
 import { DEFAULT_DIRECTION, type AccountPeriod, type SortDirection, type SortField } from '@/utils/accountFilters'
 
 export const ACCOUNTS_PAGE_SIZE = 25
@@ -9,6 +9,7 @@ export interface AccountTabViewState {
   sortField: SortField
   sortDirection: SortDirection
   period: AccountPeriod
+  triage: AccountTriageFilter
   visibleCount: number
 }
 
@@ -17,6 +18,7 @@ export const DEFAULT_ACCOUNT_TAB_STATE: AccountTabViewState = {
   sortField: 'username',
   sortDirection: DEFAULT_DIRECTION.username,
   period: 'all',
+  triage: 'needsReview',
   visibleCount: ACCOUNTS_PAGE_SIZE,
 }
 

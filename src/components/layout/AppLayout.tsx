@@ -7,6 +7,7 @@ import { cn } from '@/utils/cn'
 import { Logo } from './Logo'
 import { NAV_ITEMS } from './navigation'
 import { Sidebar } from './Sidebar'
+import { ThemeToggleButton } from './ThemeToggleButton'
 
 interface AppLayoutProps {
   currentRoute: RouteId
@@ -56,8 +57,9 @@ export function AppLayout({ currentRoute, children }: AppLayoutProps) {
             className="inline-flex h-8 items-center gap-1.5 rounded-md border border-line bg-card/70 px-2 text-xs font-medium text-fg-muted transition-colors hover:border-line-strong hover:text-fg focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent"
           >
             <ShieldCheck className="size-3.5 shrink-0 text-success" aria-hidden="true" />
-            <span className="hidden min-[380px]:inline">Local-only</span>
+            <span className="hidden sm:inline">Local-only</span>
           </a>
+          <ThemeToggleButton />
         </div>
       </header>
 

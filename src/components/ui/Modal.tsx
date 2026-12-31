@@ -72,7 +72,7 @@ export function Modal({ open, onClose, title, description, children, footer, siz
 
   return createPortal(
     <div className="fixed inset-0 z-50 flex items-end justify-center p-4 sm:items-center">
-      <div className="absolute inset-0 animate-fade-in bg-black/60 backdrop-blur-sm" onClick={onClose} aria-hidden="true" />
+      <div className="absolute inset-0 animate-fade-in bg-black/40 backdrop-blur-sm dark:bg-black/60" onClick={onClose} aria-hidden="true" />
       <div
         ref={panelRef}
         role={role}
@@ -81,7 +81,7 @@ export function Modal({ open, onClose, title, description, children, footer, siz
         aria-describedby={description ? descriptionId : undefined}
         tabIndex={-1}
         className={cn(
-          'relative flex max-h-[90dvh] w-full animate-slide-up flex-col overflow-hidden rounded-xl border border-line bg-card shadow-2xl shadow-black/50 focus:outline-none sm:max-h-[90vh]',
+          'relative flex max-h-[90dvh] w-full animate-slide-up flex-col overflow-hidden rounded-xl border border-line bg-card shadow-2xl shadow-black/15 focus:outline-none dark:shadow-black/50 sm:max-h-[90vh]',
           size === 'sm' ? 'max-w-md' : 'max-w-2xl',
         )}
       >

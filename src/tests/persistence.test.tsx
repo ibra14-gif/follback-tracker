@@ -2,6 +2,7 @@ import { act, fireEvent, render, screen, waitFor, within } from '@testing-librar
 import userEvent from '@testing-library/user-event'
 import { describe, expect, it, vi } from 'vitest'
 import App from '@/App'
+import { accountStatusRepository } from '@/services/storage/accountStatusRepository'
 import {
   createSnapshotRepository,
   snapshotRepository,
@@ -221,5 +222,41 @@ describe('snapshot persistence', () => {
     const metrics = screen.getByRole('region', { name: 'Key metrics' })
     expect(within(metrics).getByText('Following').closest('div.group')?.querySelector('p')).toHaveTextContent('2')
     view.unmount()
+  })
+
+  it('persists ignored and reviewed statuses across reloads and never saves demo triage markers (P3.1)', async () => {
+    const user = userEvent.setup()
+    await accountStatusRepository.clearStatuses()
+
+    // Real import -> ignore account -> reload -> still ignored.
+    const view = await renderApp()
+    const dialog = await importExport(await buildStandardExport())
+    await user.click(within(dialog).getByRole('button', { name: 'View accounts' }))
+    await settle()
+
+    const firstRowIgnore = screen.getAllByRole('button', { name: /^Ignore @/ })[0]!
+    const label = firstRowIgnore.getAttribute('aria-label')!
+    const ignoredUsername = label.replace('Ignore @', '')
+    await user.click(firstRowIgnore)
+    await waitFor(() => expect(screen.getByRole('group', { name: 'Review status filter' })).toBeInTheDocument())
+
+    const reloaded = await reload(view, '#/accounts?tab=notFollowingBack')
+    await waitFor(() => expect(screen.getByRole('group', { name: 'Review status filter' })).toBeInTheDocument())
+    expect(screen.getByRole('button', { name: /Ignored\s*1/ })).toBeInTheDocument()
+    expect((await accountStatusRepository.listStatuses()).statuses.map((s) => s.username)).toContain(
+      ignoredUsername.toLowerCase(),
+    )
+    reloaded.unmount()
+
+    // Demo mode -> ignoring stays in memory only.
+    const beforeDemo = (await accountStatusRepository.listStatuses()).statuses.length
+    const demoView = render(<App initialDemoData />)
+    window.location.hash = '#/accounts?tab=notFollowingBack'
+    await settle()
+    const demoIgnore = screen.getAllByRole('button', { name: /^Ignore @/ })[0]!
+    await user.click(demoIgnore)
+    expect((await accountStatusRepository.listStatuses()).statuses.length).toBe(beforeDemo)
+    demoView.unmount()
+    await accountStatusRepository.clearStatuses()
   })
 })

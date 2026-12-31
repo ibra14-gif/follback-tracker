@@ -5,15 +5,18 @@ import { NAV_ITEMS } from '@/components/layout/navigation'
 import { StorageStatusBanner } from '@/components/layout/StorageStatusBanner'
 import { ToastProvider } from '@/components/ui/ToastProvider'
 import { UploadDialogProvider } from '@/components/upload/UploadDialogProvider'
+import { AccountStatusProvider } from '@/context/AccountStatusProvider'
 import { AccountsViewProvider } from '@/context/AccountsViewProvider'
 import { useSnapshots } from '@/context/snapshots-context'
 import { SnapshotsProvider } from '@/context/SnapshotsProvider'
+import { ThemeProvider } from '@/context/ThemeProvider'
 import { useHashRoute, type Route } from '@/hooks/useHashRoute'
 import { AccountsPage } from '@/pages/AccountsPage'
 import { ComparePage } from '@/pages/ComparePage'
 import { DashboardPage } from '@/pages/DashboardPage'
 import { HistoryPage } from '@/pages/HistoryPage'
 import { SettingsPage } from '@/pages/SettingsPage'
+import type { AccountStatusRepository } from '@/services/storage/accountStatusRepository'
 import type { SnapshotRepository } from '@/services/storage/snapshotRepository'
 
 function CurrentPage({ route }: { route: Route }) {
@@ -48,9 +51,11 @@ interface AppProps {
   initialDemoData?: boolean
   /** Snapshot storage backend (injectable for tests). */
   repository?: SnapshotRepository
+  /** Optional account triage status storage backend (injectable for tests). */
+  statusRepository?: AccountStatusRepository
 }
 
-function App({ initialDemoData = false, repository }: AppProps) {
+function App({ initialDemoData = false, repository, statusRepository }: AppProps) {
   const route = useHashRoute()
 
   useEffect(() => {
@@ -60,18 +65,22 @@ function App({ initialDemoData = false, repository }: AppProps) {
   }, [route.id])
 
   return (
-    <ToastProvider>
-      <SnapshotsProvider initialDemoData={initialDemoData} {...(repository ? { repository } : {})}>
-        <AccountsViewProvider>
-          <UploadDialogProvider>
-            <AppLayout currentRoute={route.id}>
-              <StorageStatusBanner />
-              <CurrentPage route={route} />
-            </AppLayout>
-          </UploadDialogProvider>
-        </AccountsViewProvider>
-      </SnapshotsProvider>
-    </ToastProvider>
+    <ThemeProvider>
+      <ToastProvider>
+        <SnapshotsProvider initialDemoData={initialDemoData} {...(repository ? { repository } : {})}>
+          <AccountStatusProvider {...(statusRepository ? { repository: statusRepository } : {})}>
+            <AccountsViewProvider>
+              <UploadDialogProvider>
+                <AppLayout currentRoute={route.id}>
+                  <StorageStatusBanner />
+                  <CurrentPage route={route} />
+                </AppLayout>
+              </UploadDialogProvider>
+            </AccountsViewProvider>
+          </AccountStatusProvider>
+        </SnapshotsProvider>
+      </ToastProvider>
+    </ThemeProvider>
   )
 }
 

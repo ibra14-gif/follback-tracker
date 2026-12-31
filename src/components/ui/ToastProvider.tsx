@@ -59,7 +59,7 @@ export function ToastProvider({ children }: { children: ReactNode }) {
             <div
               key={toast.id}
               role="status"
-              className="pointer-events-auto flex w-full animate-slide-up items-start gap-3 rounded-xl border border-line bg-card p-4 shadow-2xl shadow-black/50"
+              className="pointer-events-auto flex w-full animate-slide-up items-start gap-3 rounded-xl border border-line bg-card p-4 shadow-2xl shadow-black/15 dark:shadow-black/50"
             >
               <Icon className={cn('mt-0.5 size-4 shrink-0', className)} aria-hidden="true" />
               <div className="min-w-0 flex-1">

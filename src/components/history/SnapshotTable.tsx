@@ -69,7 +69,7 @@ function OverflowDeleteMenu({ row, onDelete }: { row: SnapshotRow; onDelete: Sna
         <div
           id={menuId}
           role="menu"
-          className="absolute right-0 z-20 mt-1 min-w-40 rounded-lg border border-line bg-card p-1 shadow-xl shadow-black/50"
+          className="absolute right-0 z-20 mt-1 min-w-40 rounded-lg border border-line bg-card p-1 shadow-xl shadow-black/15 dark:shadow-black/50"
         >
           <button
             type="button"

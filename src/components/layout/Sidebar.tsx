@@ -4,6 +4,7 @@ import { useSnapshots } from '@/context/snapshots-context'
 import { cn } from '@/utils/cn'
 import { Logo } from './Logo'
 import { NAV_ITEMS } from './navigation'
+import { ThemeToggleButton } from './ThemeToggleButton'
 
 interface SidebarProps {
   currentRoute: RouteId
@@ -15,10 +16,16 @@ export function Sidebar({ currentRoute, onNavigate }: SidebarProps) {
 
   return (
     <div className="flex h-full flex-col bg-sidebar">
-      <div className="flex h-16 items-center px-5">
-        <a href={buildHref('dashboard')} onClick={onNavigate} aria-label="FollowBack Tracker home">
+      <div className="flex h-16 items-center justify-between gap-2 px-5">
+        <a
+          href={buildHref('dashboard')}
+          onClick={onNavigate}
+          aria-label="FollowBack Tracker home"
+          className="min-w-0 rounded-lg focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent"
+        >
           <Logo />
         </a>
+        <ThemeToggleButton />
       </div>
 
       <nav aria-label="Main" className="flex-1 px-3 py-2">

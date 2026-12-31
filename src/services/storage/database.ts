@@ -1,4 +1,5 @@
 import { openDB, type DBSchema, type IDBPDatabase } from 'idb'
+import type { AccountStatusRecord } from './accountStatusRecord'
 import type { SnapshotRecord } from './snapshotRecord'
 import { StorageError, toStorageError } from './storageErrors'
 
@@ -8,16 +9,22 @@ export const DB_NAME = 'followback-tracker'
  * IndexedDB schema version. Bump it and add a migration step in `upgrade`
  * whenever stores or indexes change.
  *   v1: `snapshots` store (keyPath "id") with a `by-createdAt` index.
+ *   v2: `accountStatuses` store (keyPath "username") for ignore/reviewed triage.
  */
-export const DB_VERSION = 1
+export const DB_VERSION = 2
 
 export const SNAPSHOT_STORE = 'snapshots'
+export const ACCOUNT_STATUS_STORE = 'accountStatuses'
 
 export interface FollowbackDB extends DBSchema {
   snapshots: {
     key: string
     value: SnapshotRecord
     indexes: { 'by-createdAt': number }
+  }
+  accountStatuses: {
+    key: string
+    value: AccountStatusRecord
   }
 }
 
@@ -49,6 +56,9 @@ export async function openFollowbackDatabase({
         if (oldVersion < 1) {
           const store = database.createObjectStore(SNAPSHOT_STORE, { keyPath: 'id' })
           store.createIndex('by-createdAt', 'createdAt')
+        }
+        if (oldVersion < 2 && version >= 2) {
+          database.createObjectStore(ACCOUNT_STATUS_STORE, { keyPath: 'username' })
         }
       },
       blocked() {

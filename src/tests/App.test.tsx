@@ -350,4 +350,38 @@ describe('App', () => {
     expect(screen.getByRole('link', { name: /Local-only storage/i })).toHaveAttribute('href', '#/settings')
     expect(screen.getByRole('navigation', { name: 'Main' })).toBeInTheDocument()
   })
+
+  it('supports ignoring, marking reviewed, separated counts, and restoring without mutating snapshots (P3.1)', async () => {
+    const user = userEvent.setup()
+    renderAt('#/accounts?tab=notFollowingBack')
+
+    const firstAccount = analysis.notFollowingBack.slice().sort((a, b) => a.username.localeCompare(b.username))[0]!
+    const secondAccount = analysis.notFollowingBack.slice().sort((a, b) => a.username.localeCompare(b.username))[1]!
+
+    // Mark first account reviewed and second ignored.
+    await user.click(screen.getByRole('button', { name: `Mark @${firstAccount.displayUsername} as reviewed` }))
+    await user.click(screen.getByRole('button', { name: `Ignore @${secondAccount.displayUsername}` }))
+
+    const triageBar = screen.getByRole('group', { name: 'Review status filter' })
+    expect(within(triageBar).getByRole('button', { name: /Needs review\s*50/ })).toBeInTheDocument()
+    expect(within(triageBar).getByRole('button', { name: /Reviewed\s*1/ })).toBeInTheDocument()
+    expect(within(triageBar).getByRole('button', { name: /Ignored\s*1/ })).toBeInTheDocument()
+    expect(within(triageBar).getByRole('button', { name: /All\s*52/ })).toBeInTheDocument()
+
+    // Dashboard shows separated Needs review / total / reviewed / ignored counts.
+    await navigateViaLink('Dashboard')
+    expect(screen.getByText('Not following back · Needs review')).toBeInTheDocument()
+    expect(screen.getByText('52 total · 1 reviewed · 1 ignored')).toBeInTheDocument()
+    expect(screen.getByRole('link', { name: 'View 50 to review' })).toBeInTheDocument()
+
+    // History snapshot count remains untouched (still 52).
+    await navigateViaLink('History')
+    const table = screen.getByRole('table')
+    expect(within(table).getAllByText('52').length).toBeGreaterThan(0)
+
+    // Restore ignored account from Settings.
+    await navigateViaLink('Settings')
+    await user.click(screen.getByRole('button', { name: `Restore @${secondAccount.displayUsername}` }))
+    expect(screen.queryByRole('button', { name: `Restore @${secondAccount.displayUsername}` })).not.toBeInTheDocument()
+  })
 })
